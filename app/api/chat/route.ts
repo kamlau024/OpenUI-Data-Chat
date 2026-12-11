@@ -2,6 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { trimHistory } from "@/lib/ai/history";
+import { MAX_BODY_BYTES, validateHistory, validateShapes } from "@/lib/ai/validate";
 import { runQueryTool } from "@/lib/ai/run-query-tool";
 import { config } from "@/lib/config";
 import { getDataSource } from "@/lib/data";
@@ -29,7 +30,9 @@ function clientIp(req: Request): string {
 export async function POST(req: Request) {
   let messages: UIMessage[];
   try {
-    const body = (await req.json()) as { messages?: unknown };
+    const raw = await req.text();
+    if (raw.length > MAX_BODY_BYTES) return bad("Request too large", 413);
+    const body = JSON.parse(raw) as { messages?: unknown };
     if (!Array.isArray(body.messages) || body.messages.length === 0) return bad("No messages");
     messages = body.messages as UIMessage[];
   } catch {
@@ -43,6 +46,12 @@ export async function POST(req: Request) {
   if (question.length > config.MAX_MESSAGE_CHARS) {
     return bad(`Please keep questions under ${config.MAX_MESSAGE_CHARS} characters`);
   }
+
+  // The whole history comes from the browser: validate what will reach the model.
+  // Shapes are checked on everything sent; the size cap on what the model will actually get.
+  const history = trimHistory(messages);
+  const problem = validateShapes(messages) ?? validateHistory(history);
+  if (problem) return bad(problem);
 
   const limit = await checkRateLimit(clientIp(req));
   if (!limit.ok) {
@@ -60,7 +69,7 @@ export async function POST(req: Request) {
   const result = streamText({
     model: openai(config.openaiModel()),
     system: await getSystemPrompt(),
-    messages: await convertToModelMessages(trimHistory(messages)),
+    messages: await convertToModelMessages(history),
     tools: { run_query: runQueryTool },
     stopWhen: stepCountIs(config.MAX_TOOL_STEPS),
     maxOutputTokens: config.MAX_OUTPUT_TOKENS,
