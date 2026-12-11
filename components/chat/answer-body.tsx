@@ -36,7 +36,7 @@ export function AnswerBody({ content, queries, streaming }: { content: string; q
       {content ? (
         <Renderer isStreaming={streaming} library={library} response={content} />
       ) : streaming ? (
-        <AITextLoading interval={1800} texts={["Querying the orders table…", "Crunching the numbers…", "Picking a chart…"]} />
+        <AITextLoading className="justify-start font-medium text-[14px] text-zinc-500 dark:text-zinc-400" interval={1800} texts={["Querying the orders table…", "Crunching the numbers…", "Picking a chart…"]} />
       ) : null}
     </div>
   );
