@@ -84,3 +84,20 @@ describe("DuckDbDataSource", () => {
     await expect(ds.runReadOnlyQuery('SELECT "Sub-Category" FROM orders', opts)).rejects.toThrow(/Sub-Category/);
   });
 });
+
+describe("DuckDbDataSource robustness", () => {
+  it("runs SQL that ends in a -- comment", async () => {
+    const r = await ds.runReadOnlyQuery("SELECT region, SUM(sales) AS s FROM orders GROUP BY 1 ORDER BY 2 DESC -- top regions", opts);
+    expect(r.rowCount).toBe(4);
+  });
+
+  it("caps DuckDB's memory so one query can't take the whole function", async () => {
+    const r = await ds.runReadOnlyQuery("SELECT current_setting('memory_limit') AS m, current_setting('threads') AS t", opts);
+    expect(r.rows[0]).toEqual({ m: "488.2 MiB", t: 2 });
+  });
+
+  it("refuses to spill to disk", async () => {
+    const r = await ds.runReadOnlyQuery("SELECT current_setting('max_temp_directory_size') AS d", opts);
+    expect(r.rows[0].d).toBe("0 bytes");
+  });
+});

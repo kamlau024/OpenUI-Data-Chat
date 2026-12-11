@@ -1,5 +1,6 @@
 import { DuckDBInstance, StatementType, type DuckDBConnection } from "@duckdb/node-api";
 import path from "node:path";
+import { config } from "@/lib/config";
 import { toJsonSafe } from "./serialize";
 import type { ColumnInfo, DataSource, QueryOptions, QueryResult, TableSchema } from "./types";
 
@@ -25,6 +26,11 @@ export class DuckDbDataSource implements DataSource {
       const db = await DuckDBInstance.create(":memory:");
       const conn = await db.connect();
       await conn.run(`CREATE TABLE ${TABLE} AS SELECT * FROM read_parquet('${PARQUET_PATH}')`);
+      // Resource caps first: DuckDB defaults to 80% of the host's RAM and every core,
+      // and the host is bigger than the function. No spilling to disk either.
+      await conn.run(`SET memory_limit = '${config.DUCKDB_MEMORY_LIMIT}'`);
+      await conn.run(`SET threads = ${config.DUCKDB_THREADS}`);
+      await conn.run("SET max_temp_directory_size = '0B'");
       await conn.run("SET enable_external_access = false");
       await conn.run("SET lock_configuration = true");
       conn.closeSync();
@@ -81,7 +87,8 @@ export class DuckDbDataSource implements DataSource {
     try {
       await assertSingleSelect(conn, sql);
       // Fetch one extra row to detect truncation without counting the whole result.
-      const reader = await conn.runAndReadAll(`SELECT * FROM (${sql}) AS q LIMIT ${maxRows + 1}`);
+      // Newlines keep a trailing "-- comment" in the model's SQL from swallowing the ")".
+      const reader = await conn.runAndReadAll(`SELECT * FROM (\n${sql}\n) AS q LIMIT ${maxRows + 1}`);
       const durationMs = Math.round(performance.now() - started);
       const all = reader.getRowObjects();
       const truncated = all.length > maxRows;

@@ -46,3 +46,17 @@ describe("validateSql", () => {
     expect(validateSql("  SELECT 1 ;  ")).toEqual({ ok: true, sql: "SELECT 1" });
   });
 });
+
+describe("validateSql string-building functions", () => {
+  it.each([
+    "SELECT length(repeat('x', 1000000000))",
+    "SELECT lpad('a', 900000000, 'b')",
+    "SELECT RPAD(customer_name, 999999999) FROM orders",
+  ])("rejects %s (huge strings slip past DuckDB's memory limit)", (sql) => {
+    expect(validateSql(sql).ok).toBe(false);
+  });
+
+  it("still allows a column that happens to be named like one", () => {
+    expect(validateSql("SELECT region AS repeat_customers FROM orders").ok).toBe(true);
+  });
+});

@@ -52,3 +52,21 @@ describe("trimHistory", () => {
     expect(out[0].role).toBe("user");
   });
 });
+
+describe("trimHistory with the browser's wire format", async () => {
+  const { followUp } = await import("../fixtures/wire");
+  type DynPart = { type: string; state?: string; output?: unknown };
+  const toolParts = (h: UIMessage[]) => h.flatMap((m) => m.parts as DynPart[]).filter((p) => p.type === "dynamic-tool");
+
+  it("cuts a JSON-string query result down to HISTORY_TOOL_ROWS rows, keeping rowCount", () => {
+    const [part] = toolParts(trimHistory(followUp(200)));
+    const out = JSON.parse(part.output as string);
+    expect(out.rows).toHaveLength(20);
+    expect(out.rowCount).toBe(200);
+  });
+
+  it("drops a query that never got a result (answer stopped mid-query)", () => {
+    const history = trimHistory(followUp(4, { finished: false }));
+    expect(toolParts(history)).toHaveLength(0);
+  });
+});

@@ -77,3 +77,35 @@ describe("POST /api/chat", () => {
     expect(opts.maxOutputTokens).toBe(2000);
   });
 });
+
+describe("POST /api/chat follow-up questions (real wire format)", async () => {
+  const { followUp } = await import("../fixtures/wire");
+
+  beforeEach(() => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    streamText.mockReturnValue({ toUIMessageStreamResponse: () => new Response("ok") });
+  });
+
+  it("answers a second question after one that ran a query", async () => {
+    const { POST } = await import("@/app/api/chat/route");
+    const res = await POST(post({ messages: followUp(200) }));
+    expect(res.status).toBe(200);
+  });
+
+  it("still answers after an earlier answer was stopped mid-query", async () => {
+    const { POST } = await import("@/app/api/chat/route");
+    const res = await POST(post({ messages: followUp(4, { finished: false }) }));
+    expect(res.status).toBe(200);
+    const sent = streamText.mock.calls.at(-1)![0] as { messages: { role: string }[] };
+    expect(sent.messages.some((m) => m.role === "tool")).toBe(false);
+  });
+
+  it("keeps answering five query-heavy turns in", async () => {
+    const { POST } = await import("@/app/api/chat/route");
+    const one = followUp(200);
+    const turns = [...one.slice(0, 3), ...one.slice(0, 3), ...one.slice(0, 3), ...one.slice(0, 3), ...one.slice(0, 3), one[3]]
+      .map((m, i) => ({ ...m, id: `m${i}` }));
+    const res = await POST(post({ messages: turns }));
+    expect(res.status).toBe(200);
+  });
+});

@@ -18,4 +18,12 @@ test("a starter question becomes a chart with its SQL in the inspect panel", asy
   await expect(page.locator('main [class*="openui-"][class*="chart"], main table').first()).toBeVisible({ timeout: 60_000 });
   // The panel shows the query behind it.
   await expect(inspect).toContainText(/GROUP BY/i, { timeout: 60_000 });
+
+  // A follow-up in the same chat resends the first answer's query result and must still work.
+  // Wait for the first answer to finish (its action row appears) before asking.
+  await expect(page.getByRole("button", { name: "Retry" }).first()).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("textbox", { name: "Message" }).fill("Now just the West, by category.");
+  await page.keyboard.press("Enter");
+  await expect(inspect).toContainText("2 of 2", { ignoreCase: true, timeout: 60_000 });
+  await expect(page.locator("main")).not.toContainText(/went wrong|Unexpected part|too large/i);
 });

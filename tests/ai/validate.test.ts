@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { validateHistory, MAX_HISTORY_CHARS } from "@/lib/ai/validate";
+import { validateHistory, validateShapes, MAX_HISTORY_CHARS } from "@/lib/ai/validate";
 
 const user = (text: string, id = "u"): UIMessage => ({ id, role: "user", parts: [{ type: "text", text }] });
 const assistant = (parts: unknown[], id = "a"): UIMessage => ({ id, role: "assistant", parts } as UIMessage);
@@ -45,5 +45,19 @@ describe("validateHistory", () => {
   it("rejects a history larger than the total size cap", () => {
     const big = assistant([{ type: "text", text: "y".repeat(MAX_HISTORY_CHARS) }]);
     expect(validateHistory([user("a"), big, user("b")])).toMatch(/too large/i);
+  });
+});
+
+describe("validateShapes with the browser's wire format", async () => {
+  const { followUp } = await import("../fixtures/wire");
+
+  it("accepts a follow-up after an answer that ran a query", () => {
+    expect(validateShapes(followUp())).toBeNull();
+  });
+
+  it("rejects a dynamic tool part for any other tool", () => {
+    const history = followUp();
+    (history[1].parts[0] as { toolName: string }).toolName = "delete_everything";
+    expect(validateShapes(history)).toMatch(/Unexpected/);
   });
 });

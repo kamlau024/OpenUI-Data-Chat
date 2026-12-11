@@ -6,7 +6,7 @@ import { useSystemThemeMode } from "@openuidev/react-ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { InspectPanel } from "@/components/inspect/inspect-panel";
 import { llm } from "@/lib/client/llm";
-import { createLocalChat } from "@/lib/client/threads-storage";
+import { createLocalChat, safeStore } from "@/lib/client/threads-storage";
 import { Drawer } from "./drawer";
 import { Header } from "./header";
 import { SelectionContext } from "./selection";
@@ -15,7 +15,7 @@ import { darkTheme, lightTheme } from "./theme";
 import { ThreadView } from "./thread-view";
 
 export function AppShell() {
-  const chat = useMemo(() => createLocalChat(llm, window.localStorage), []);
+  const chat = useMemo(() => createLocalChat(llm, safeStore(window)), []);
   const [selectedId, select] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<"chats" | "inspect" | null>(null);
   const closeDrawer = useCallback(() => setDrawer(null), []);

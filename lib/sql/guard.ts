@@ -67,6 +67,8 @@ export function findForbiddenReason(cleanSql: string): string | null {
   if (keyword) return `The keyword ${keyword.toUpperCase()} is not allowed; queries are read-only`;
   const fn = cleanSql.match(FILE_FUNCTIONS)?.[1];
   if (fn) return `The function ${fn} is not allowed; query the orders table instead`;
+  const builder = cleanSql.match(STRING_BUILDERS)?.[1];
+  if (builder) return `The function ${builder} is not allowed`;
   return null;
 }
 
@@ -74,6 +76,8 @@ const FORBIDDEN_KEYWORDS =
   /\b(INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|ATTACH|DETACH|COPY|EXPORT|IMPORT|INSTALL|LOAD|PRAGMA|SET|CALL)\b/i;
 /** Table functions that read files or URLs, e.g. read_csv(...), parquet_scan(...). */
 const FILE_FUNCTIONS = /\b(read_\w+|\w+_scan|glob)\s*\(/i;
+/** Can build strings big enough to exhaust the function: DuckDB's memory_limit doesn't fully count them. */
+const STRING_BUILDERS = /\b(repeat|lpad|rpad)\s*\(/i;
 
 export function validateSql(sql: string): GuardResult {
   const trimmed = sql.trim().replace(/;\s*$/, "").trim();

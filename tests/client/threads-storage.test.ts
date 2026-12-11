@@ -70,3 +70,32 @@ describe("createLocalChat storage", () => {
     expect(store.data.has(`${STORAGE_PREFIX}:messages:${t.id}`)).toBe(false);
   });
 });
+
+describe("createLocalChat with damaged or unavailable storage", async () => {
+  const { safeStore } = await import("@/lib/client/threads-storage");
+
+  it("drops saved messages that aren't valid messages", async () => {
+    const good = { id: "u1", role: "user", content: "hi" };
+    const store = memoryStore({
+      [`${STORAGE_PREFIX}:messages:t1`]: JSON.stringify([null, { id: "x" }, 7, { id: "y", role: "system", content: "x" }, good]),
+    });
+    const { storage } = createLocalChat(fakeLlm, store);
+    expect(await storage.thread!.getMessages("t1")).toEqual([good]);
+  });
+
+  it("safeStore falls back to memory when the browser blocks storage", () => {
+    const blocked = {
+      get localStorage(): Storage {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    };
+    const store = safeStore(blocked);
+    store.setItem("k", "v");
+    expect(store.getItem("k")).toBe("v");
+  });
+
+  it("safeStore uses localStorage when it's available", () => {
+    const real = memoryStore();
+    expect(safeStore({ localStorage: real as unknown as Storage })).toBe(real);
+  });
+});

@@ -18,6 +18,37 @@ const messagesKey = (threadId: string) => `${STORAGE_PREFIX}:messages:${threadId
 const isThread = (t: unknown): t is Thread =>
   typeof t === "object" && t !== null && typeof (t as Thread).id === "string" && typeof (t as Thread).title === "string";
 
+/** The roles this app saves; content, when present, is text or parts. */
+const isMessage = (m: unknown): m is Message => {
+  if (typeof m !== "object" || m === null) return false;
+  const { id, role, content } = m as { id?: unknown; role?: unknown; content?: unknown };
+  if (typeof id !== "string") return false;
+  if (role !== "user" && role !== "assistant" && role !== "tool") return false;
+  return content === undefined || content === null || typeof content === "string" || Array.isArray(content);
+};
+
+/**
+ * localStorage, or an in-memory stand-in when the browser blocks it (for
+ * example with all site data disabled, where merely reading it throws).
+ * Chats then last until the tab closes instead of crashing the app.
+ */
+export function safeStore(win: { localStorage: Storage }): KeyValueStore {
+  try {
+    const store = win.localStorage;
+    const probe = `${STORAGE_PREFIX}:probe`;
+    store.setItem(probe, "1");
+    store.removeItem(probe);
+    return store;
+  } catch {
+    const data = new Map<string, string>();
+    return {
+      getItem: (k) => data.get(k) ?? null,
+      setItem: (k, v) => void data.set(k, v),
+      removeItem: (k) => void data.delete(k),
+    };
+  }
+}
+
 /**
  * Chats saved in the visitor's own browser (spec §6): no accounts, nothing
  * stored on the server. Wraps the LLM so each finished reply is saved too.
@@ -79,7 +110,7 @@ export function createLocalChat(llm: ChatLLM, store: KeyValueStore): { llm: Chat
           return thread;
         },
         async getMessages(threadId: string) {
-          return readArray(messagesKey(threadId)) as Message[];
+          return readArray(messagesKey(threadId)).filter(isMessage);
         },
         async updateThread(thread: Thread) {
           write(threadsKey, threads().map((t) => (t.id === thread.id ? thread : t)));

@@ -14,6 +14,9 @@ export const config = {
   RATE_PER_IP_PER_HOUR: 20,
   RATE_GLOBAL_PER_DAY: 500,
   MAX_OUTPUT_TOKENS: 2000,
+  /** DuckDB's own caps, so one query can't take the whole function's memory or CPU. */
+  DUCKDB_MEMORY_LIMIT: "512MB",
+  DUCKDB_THREADS: 2,
   /** Read lazily so tests and deploys can change it without a rebuild. */
   openaiModel: (): string => process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
 } as const;
