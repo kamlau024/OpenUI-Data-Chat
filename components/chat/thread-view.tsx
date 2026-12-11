@@ -1,9 +1,9 @@
 "use client";
 
-import { useThread, type AssistantMessage, type Message } from "@openuidev/react-headless";
+import { useThread, type Message } from "@openuidev/react-headless";
 import { useMemo } from "react";
 import AIChat, { type ChatMessage } from "@/components/kokonutui/ai-chat";
-import { chatStatus, errorText, queriesFor, retryPlan, toCsv, type QueryActivity } from "@/lib/client/chat-view";
+import { chatStatus, errorText, groupAnswers, retryPlan, toCsv } from "@/lib/client/chat-view";
 import { AnswerBody } from "./answer-body";
 import { EmptyState } from "./empty-state";
 import { useSelection } from "./selection";
@@ -21,20 +21,16 @@ export function ThreadView() {
     void processMessage({ role: "user", content: text.trim() });
   };
 
-  // Queries behind each answer, keyed by message id.
-  const queries = useMemo(() => {
-    const map = new Map<string, QueryActivity[]>();
-    for (const m of messages) {
-      if (m.role === "assistant") map.set(m.id, queriesFor(m as AssistantMessage, messages, executingToolCallIds));
-    }
-    return map;
-  }, [messages, executingToolCallIds]);
+  // One answer per turn, however many assistant steps it took.
+  const answers = useMemo(() => groupAnswers(messages, executingToolCallIds), [messages, executingToolCallIds]);
+  const byId = new Map(answers.map((a) => [a.id, a]));
 
   const chatMessages: ChatMessage[] = messages.flatMap((m): ChatMessage[] => {
     if (m.role === "user") return [{ id: m.id, role: "user", text: textOf(m) }];
-    if (m.role !== "assistant") return [];
-    const last = queries.get(m.id)?.findLast((q) => q.view?.kind === "result")?.view;
-    return [{ id: m.id, role: "assistant", text: textOf(m), copyText: last?.kind === "result" ? toCsv(last) : "" }];
+    const answer = byId.get(m.id);
+    if (!answer) return []; // tool results and later steps of a grouped answer
+    const last = answer.queries.findLast((q) => q.view?.kind === "result")?.view;
+    return [{ id: answer.id, role: "assistant", text: answer.content, copyText: last?.kind === "result" ? toCsv(last) : "" }];
   });
 
   const retry = (id: string) => {
@@ -58,7 +54,7 @@ export function ThreadView() {
       onSend={send}
       onStop={cancelMessage}
       placeholder="Ask about the data…"
-      renderReply={(m, streaming) => <AnswerBody content={m.text} queries={queries.get(m.id) ?? []} streaming={streaming} />}
+      renderReply={(m, streaming) => <AnswerBody content={m.text} queries={byId.get(m.id)?.queries ?? []} streaming={streaming} />}
       selectedId={selectedId ?? latestAnswer}
       status={chatStatus({ isRunning, messages, hasError: Boolean(threadError) })}
       thinkingLabel="Querying the orders table…"

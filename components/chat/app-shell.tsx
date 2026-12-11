@@ -5,12 +5,13 @@ import { ThemeProvider } from "@openuidev/intelligent-ui-library";
 import { useMemo, useState } from "react";
 import { llm } from "@/lib/client/llm";
 import { createLocalChat } from "@/lib/client/threads-storage";
+import { InspectPanel } from "@/components/inspect/inspect-panel";
 import { Header } from "./header";
 import { SelectionContext } from "./selection";
 import { Sidebar } from "./sidebar";
 import { ThreadView } from "./thread-view";
 
-export function AppShell({ inspect }: { inspect?: React.ReactNode }) {
+export function AppShell() {
   const chat = useMemo(() => createLocalChat(llm, window.localStorage), []);
   const [selectedId, select] = useState<string | null>(null);
 
@@ -27,11 +28,9 @@ export function AppShell({ inspect }: { inspect?: React.ReactNode }) {
               <main className="min-w-0 flex-1 px-4">
                 <ThreadView />
               </main>
-              {inspect ? (
-                <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-zinc-100 border-l bg-zinc-50 lg:block dark:border-zinc-800 dark:bg-zinc-900">
-                  {inspect}
-                </aside>
-              ) : null}
+              <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-zinc-100 border-l bg-zinc-50 lg:block dark:border-zinc-800 dark:bg-zinc-900">
+                <InspectPanel />
+              </aside>
             </div>
           </div>
         </SelectionContext.Provider>

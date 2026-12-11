@@ -74,3 +74,24 @@ describe("retryPlan", async () => {
     expect(retryPlan([q1], "nope")).toBeNull();
   });
 });
+
+describe("groupAnswers", async () => {
+  const { groupAnswers } = await import("@/lib/client/chat-view");
+  const q = (id: string) => ({ id, role: "user", content: id }) as Message;
+
+  it("joins consecutive assistant steps of one turn into one answer with all its queries", () => {
+    const step1 = asst("s1"); // tool call, no text
+    const step2 = asst("s2"); // second tool call, no text
+    const final = { id: "s3", role: "assistant", content: "chart" } as Message;
+    const msgs = [q("q1"), step1, toolMsg("s1-c", JSON.stringify(result)), step2, toolMsg("s2-c", JSON.stringify(result)), final];
+    const answers = groupAnswers(msgs);
+    expect(answers).toHaveLength(1);
+    expect(answers[0]).toMatchObject({ id: "s1", content: "chart", afterUserId: "q1" });
+    expect(answers[0].queries.map((x) => x.id)).toEqual(["s1-c", "s2-c"]);
+  });
+
+  it("keeps separate turns separate", () => {
+    const msgs = [q("q1"), { id: "a1", role: "assistant", content: "one" } as Message, q("q2"), { id: "a2", role: "assistant", content: "two" } as Message];
+    expect(groupAnswers(msgs).map((a) => [a.id, a.content])).toEqual([["a1", "one"], ["a2", "two"]]);
+  });
+});

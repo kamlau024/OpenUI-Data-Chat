@@ -65,3 +65,41 @@ export function retryPlan(messages: Message[], id: string): { question: string; 
     remove: messages.slice(qIndex).map((m) => m.id),
   };
 }
+
+/** One visible answer: every assistant step between two questions. */
+export type Answer = {
+  /** The first step's id: stable while later steps stream in. */
+  id: string;
+  afterUserId: string | null;
+  stepIds: string[];
+  /** The latest step's text: the OpenUI response (earlier steps rarely have any). */
+  content: string;
+  queries: QueryActivity[];
+};
+
+/**
+ * With several tool steps, one turn arrives as several assistant messages
+ * (tool calls first, final text last). Group them so the chat shows one
+ * answer and the inspect panel sees all of its queries.
+ */
+export function groupAnswers(messages: ReadonlyArray<Message>, executing?: ReadonlySet<string>): Answer[] {
+  const answers: Answer[] = [];
+  let lastUser: string | null = null;
+  let current: Answer | null = null;
+  for (const m of messages) {
+    if (m.role === "user") {
+      lastUser = m.id;
+      current = null;
+    } else if (m.role === "assistant") {
+      if (!current) {
+        current = { id: m.id, afterUserId: lastUser, stepIds: [], content: "", queries: [] };
+        answers.push(current);
+      }
+      current.stepIds.push(m.id);
+      const text = typeof m.content === "string" ? m.content : "";
+      if (text) current.content = text;
+      current.queries.push(...queriesFor(m as AssistantMessage, messages, executing));
+    }
+  }
+  return answers;
+}
