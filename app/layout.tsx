@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     "Ask plain-English questions about the Superstore sales dataset and get charts and tables back, with the SQL behind every answer. Built with Next.js, OpenUI and DuckDB.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html className={`${inter.variable} ${geistMono.variable} h-full antialiased`} lang="en">
       <body className="flex min-h-full flex-col font-sans">{children}</body>
