@@ -66,6 +66,20 @@ describe("DuckDbDataSource", () => {
     expect(r.rows[0].one).toBe(1);
   });
 
+  it("rejects a query that escapes the wrapper to run a second statement", async () => {
+    await expect(
+      ds.runReadOnlyQuery("SELECT 1) AS x; DELETE FROM orders; SELECT * FROM (SELECT 1", opts),
+    ).rejects.toThrow();
+    await expect(ds.runReadOnlyQuery("SELECT 1; DELETE FROM orders", opts)).rejects.toThrow(/single SELECT/i);
+    const r = await ds.runReadOnlyQuery("SELECT COUNT(*) AS n FROM orders", opts);
+    expect(r.rows[0].n).toBe(9994);
+  });
+
+  it("rejects a single non-SELECT statement", async () => {
+    await expect(ds.runReadOnlyQuery("DELETE FROM orders", opts)).rejects.toThrow(/single SELECT/i);
+    await expect(ds.runReadOnlyQuery("CREATE TABLE t AS SELECT 1", opts)).rejects.toThrow(/single SELECT/i);
+  });
+
   it("names the bad column for the original CSV header names", async () => {
     await expect(ds.runReadOnlyQuery('SELECT "Sub-Category" FROM orders', opts)).rejects.toThrow(/Sub-Category/);
   });

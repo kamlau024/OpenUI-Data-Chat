@@ -1,4 +1,4 @@
-import { DuckDBInstance } from "@duckdb/node-api";
+import { DuckDBInstance, StatementType, type DuckDBConnection } from "@duckdb/node-api";
 import path from "node:path";
 import { toJsonSafe } from "./serialize";
 import type { ColumnInfo, DataSource, QueryOptions, QueryResult, TableSchema } from "./types";
@@ -79,6 +79,7 @@ export class DuckDbDataSource implements DataSource {
     }, timeoutMs);
     const started = performance.now();
     try {
+      await assertSingleSelect(conn, sql);
       // Fetch one extra row to detect truncation without counting the whole result.
       const reader = await conn.runAndReadAll(`SELECT * FROM (${sql}) AS q LIMIT ${maxRows + 1}`);
       const durationMs = Math.round(performance.now() - started);
@@ -95,5 +96,27 @@ export class DuckDbDataSource implements DataSource {
       clearTimeout(timer);
       conn.closeSync();
     }
+  }
+}
+
+/**
+ * Use DuckDB's own parser to require exactly one SELECT statement, so the
+ * `SELECT * FROM (<sql>)` wrapper below cannot be escaped with a stacked
+ * statement such as `1) AS x; DELETE FROM orders; SELECT * FROM (SELECT 1`.
+ * This sits in the data layer on purpose: it holds even if the SQL guard
+ * above it is bypassed or changed.
+ */
+async function assertSingleSelect(conn: DuckDBConnection, sql: string): Promise<void> {
+  const extracted = await conn.extractStatements(sql);
+  if (extracted.count !== 1) {
+    throw new Error("Only a single SELECT statement is allowed");
+  }
+  const prepared = await extracted.prepare(0);
+  try {
+    if (prepared.statementType !== StatementType.SELECT) {
+      throw new Error("Only a single SELECT statement is allowed");
+    }
+  } finally {
+    prepared.destroySync();
   }
 }
