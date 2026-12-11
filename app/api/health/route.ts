@@ -13,6 +13,8 @@ export async function GET() {
     });
     return Response.json({ ok: true, rows: r.rows[0].rows, durationMs: r.durationMs });
   } catch (err) {
-    return Response.json({ ok: false, error: String(err) }, { status: 500 });
+    // Details stay in the server logs; the public response says only what failed.
+    console.error("[health] database check failed", err);
+    return Response.json({ ok: false, error: "database unavailable" }, { status: 500 });
   }
 }
