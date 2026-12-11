@@ -32,6 +32,7 @@ export class DuckDbDataSource implements DataSource {
       await conn.run(`SET memory_limit = '${config.DUCKDB_MEMORY_LIMIT}'`);
       await conn.run(`SET threads = ${config.DUCKDB_THREADS}`);
       await conn.run("SET max_temp_directory_size = '0B'");
+      await conn.run("SET temp_directory = ''"); // no temp folder at all (the deploy folder is read-only)
       await conn.run("SET enable_external_access = false");
       await conn.run("SET lock_configuration = true");
       conn.closeSync();

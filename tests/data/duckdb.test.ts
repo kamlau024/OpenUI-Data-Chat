@@ -126,3 +126,13 @@ describe("DuckDbDataSource function allowlist", () => {
     expect(r.rowCount).toBeGreaterThan(0);
   });
 });
+
+describe("DuckDbDataSource temp files", () => {
+  it("never creates a temp directory, even when a query runs out of memory", async () => {
+    const { existsSync } = await import("node:fs");
+    await expect(
+      ds.runReadOnlyQuery("SELECT length(string_agg(a.customer_name, '')) AS n FROM orders a, orders b", opts),
+    ).rejects.toThrow(/out of memory/i);
+    expect(existsSync(".tmp")).toBe(false);
+  });
+});
