@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepare:data": "tsx scripts/prepare-data.ts",
+    "eval": "tsx scripts/eval.ts",
     "generate": "openui generate lib/ai/library.ts --spec --out lib/ai/generated/spec.json --no-telemetry",
     "predev": "pnpm generate",
     "prebuild": "pnpm generate",
@@ -41,6 +42,7 @@
   },
   "devDependencies": {
     "@openuidev/cli": "0.6.4",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19",
