@@ -17,3 +17,5 @@ next-env.d.ts
 .remember/
 .DS_Store
 *.log
+.env*
+!.env.example
