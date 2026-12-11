@@ -6,29 +6,36 @@ type Limiter = { limit(key: string): Promise<{ success: boolean; reset: number }
 export type Limiters = { ip: Limiter; global: Limiter };
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number; scope: "ip" | "global" };
 
-let cached: Limiters | null | undefined;
+export type LimiterKind = "chat" | "suggest";
+
+const LIMITS: Record<LimiterKind, { prefix: string; perIpPerHour: number; globalPerDay: number }> = {
+  chat: { prefix: "ai-data-chat", perIpPerHour: config.RATE_PER_IP_PER_HOUR, globalPerDay: config.RATE_GLOBAL_PER_DAY },
+  suggest: { prefix: "ai-data-chat:suggest", perIpPerHour: config.SUGGEST_PER_IP_PER_HOUR, globalPerDay: config.SUGGEST_GLOBAL_PER_DAY },
+};
+
+const cached = new Map<LimiterKind, Limiters | null>();
 let warned = false;
 
-/** Upstash-backed limiters (spec §8), or null when Upstash isn't configured (local dev). */
-export function getLimiters(): Limiters | null {
-  if (cached !== undefined) return cached;
+/**
+ * Upstash-backed limiters (spec §8), or null when Upstash isn't configured
+ * (local dev). Questions and follow-up suggestions are counted separately.
+ */
+export function getLimiters(kind: LimiterKind = "chat"): Limiters | null {
+  if (cached.has(kind)) return cached.get(kind)!;
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
-  if (!url || !token) return (cached = null);
+  if (!url || !token) {
+    cached.set(kind, null);
+    return null;
+  }
   const redis = new Redis({ url, token });
-  cached = {
-    ip: new Ratelimit({
-      redis,
-      prefix: "ai-data-chat:ip",
-      limiter: Ratelimit.slidingWindow(config.RATE_PER_IP_PER_HOUR, "1 h"),
-    }),
-    global: new Ratelimit({
-      redis,
-      prefix: "ai-data-chat:global",
-      limiter: Ratelimit.fixedWindow(config.RATE_GLOBAL_PER_DAY, "1 d"),
-    }),
+  const { prefix, perIpPerHour, globalPerDay } = LIMITS[kind];
+  const limiters = {
+    ip: new Ratelimit({ redis, prefix: `${prefix}:ip`, limiter: Ratelimit.slidingWindow(perIpPerHour, "1 h") }),
+    global: new Ratelimit({ redis, prefix: `${prefix}:global`, limiter: Ratelimit.fixedWindow(globalPerDay, "1 d") }),
   };
-  return cached;
+  cached.set(kind, limiters);
+  return limiters;
 }
 
 const secondsUntil = (reset: number) => Math.max(1, Math.ceil((reset - Date.now()) / 1000));

@@ -3,14 +3,17 @@
 import { useThread, type Message } from "@openuidev/react-headless";
 import { useMemo } from "react";
 import AIChat, { type ChatMessage } from "@/components/kokonutui/ai-chat";
-import { chatStatus, errorText, groupAnswers, retryPlan, toCsv } from "@/lib/client/chat-view";
+import { chatStatus, errorText, followUpTarget, groupAnswers, retryPlan, toCsv } from "@/lib/client/chat-view";
+import type { SuggestionCache } from "@/lib/client/suggestions";
 import { AnswerBody } from "./answer-body";
 import { EmptyState } from "./empty-state";
+import { FollowUpPills } from "./follow-up-pills";
 import { useSelection } from "./selection";
+import { useFollowUps } from "./use-follow-ups";
 
 const textOf = (m: Message) => (typeof m.content === "string" ? m.content : "");
 
-export function ThreadView() {
+export function ThreadView({ suggestionCache }: { suggestionCache: SuggestionCache }) {
   const { messages, isRunning, threadError, executingToolCallIds, processMessage, cancelMessage, deleteMessage } =
     useThread();
   const { selectedId, select } = useSelection();
@@ -33,6 +36,8 @@ export function ThreadView() {
     return [{ id: answer.id, role: "assistant", text: answer.content, copyText: last?.kind === "result" ? toCsv(last) : "" }];
   });
 
+  const followUps = useFollowUps(followUpTarget(messages, { isRunning, hasError: Boolean(threadError) }), suggestionCache);
+
   const retry = (id: string) => {
     const plan = retryPlan(messages, id);
     if (!plan) return;
@@ -46,6 +51,7 @@ export function ThreadView() {
 
   return (
     <AIChat
+      aboveComposer={<FollowUpPills onPick={send} suggestions={followUps} />}
       className="mx-auto h-full max-w-3xl"
       errorText={errorText(threadError)}
       messages={chatMessages}

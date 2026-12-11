@@ -103,3 +103,54 @@ export function groupAnswers(messages: ReadonlyArray<Message>, executing?: Reado
   }
   return answers;
 }
+
+/** The answer that should get follow-up suggestions, with what the suggestion call needs. */
+export type FollowUpTarget = {
+  /** Stable across save and reload (message ids aren't): derived from the question and answer text. */
+  key: string;
+  question: string;
+  queries: string[];
+  /** The last result's header and first rows, so suggestions don't ask what the answer already shows. */
+  findings: string;
+};
+
+const FINDINGS_ROWS = 5;
+const FINDINGS_MAX_CHARS = 800;
+
+/** Small, fast string hash (djb2); only used as a cache key. */
+function hash(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Follow-ups belong to the latest answer, once it has finished and has text:
+ * not while it streams, not after an error, and not when a newer question is
+ * still waiting for its answer.
+ */
+export function followUpTarget(
+  messages: ReadonlyArray<Message>,
+  state: { isRunning: boolean; hasError: boolean },
+): FollowUpTarget | null {
+  if (state.isRunning || state.hasError) return null;
+  const latest = groupAnswers(messages).at(-1);
+  if (!latest?.content.trim() || !latest.afterUserId) return null;
+  const lastUser = messages.findLast((m) => m.role === "user");
+  if (lastUser?.id !== latest.afterUserId) return null;
+  const question = typeof lastUser.content === "string" ? lastUser.content : "";
+  if (!question.trim()) return null;
+  const last = latest.queries.findLast((q) => q.view?.kind === "result")?.view;
+  const findings =
+    last?.kind === "result"
+      ? [last.columns.join(", "), ...last.rows.slice(0, FINDINGS_ROWS).map((r) => last.columns.map((c) => r[c] ?? "").join(", "))]
+          .join("\n")
+          .slice(0, FINDINGS_MAX_CHARS)
+      : "";
+  return {
+    key: hash(`${question}\n${latest.content}`),
+    question,
+    queries: latest.queries.map((q) => q.purpose).filter(Boolean).slice(0, 5),
+    findings,
+  };
+}

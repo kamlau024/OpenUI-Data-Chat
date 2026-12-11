@@ -22,8 +22,13 @@ test("a starter question becomes a chart with its SQL in the inspect panel", asy
   // A follow-up in the same chat resends the first answer's query result and must still work.
   // Wait for the first answer to finish (its action row appears) before asking.
   await expect(page.getByRole("button", { name: "Retry" }).first()).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("textbox", { name: "Message" }).fill("Now just the West, by category.");
-  await page.keyboard.press("Enter");
+
+  // Three suggested follow-ups appear above the input; clicking one asks it.
+  const pills = page.getByRole("group", { name: "Suggested follow-up questions" }).getByRole("button");
+  await expect(pills).toHaveCount(3, { timeout: 30_000 });
+  const suggestion = await pills.first().innerText();
+  await pills.first().click();
+  await expect(page.locator("main")).toContainText(suggestion);
   await expect(inspect).toContainText("2 of 2", { ignoreCase: true, timeout: 60_000 });
   await expect(page.locator("main")).not.toContainText(/went wrong|Unexpected part|too large/i);
 });

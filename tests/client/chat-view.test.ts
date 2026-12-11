@@ -95,3 +95,41 @@ describe("groupAnswers", async () => {
     expect(groupAnswers(msgs).map((a) => [a.id, a.content])).toEqual([["a1", "one"], ["a2", "two"]]);
   });
 });
+
+describe("followUpTarget", async () => {
+  const { followUpTarget } = await import("@/lib/client/chat-view");
+  const q = (id: string, content = id) => ({ id, role: "user", content }) as Message;
+  const a = (id: string, content = "root = Card()") => ({ id, role: "assistant", content }) as Message;
+  const idle = { isRunning: false, hasError: false };
+
+  it("targets the latest finished answer with its question and query purposes", () => {
+    const step = { ...asst("s1"), toolCalls: [{ id: "s1-c", type: "function", function: { name: "run_query", arguments: JSON.stringify({ sql: "SELECT 1", purpose: "Profit by region" }) } }] } as Message;
+    const msgs = [q("q1", "Profit by region?"), step, toolMsg("s1-c", JSON.stringify(result)), a("a2")];
+    expect(followUpTarget(msgs, idle)).toMatchObject({ question: "Profit by region?", queries: ["Profit by region"] });
+  });
+
+  it("summarises the last result's first rows for the suggestion call", () => {
+    const step = { ...asst("s1"), toolCalls: [{ id: "s1-c", type: "function", function: { name: "run_query", arguments: '{"sql":"x","purpose":"p"}' } }] } as Message;
+    const target = followUpTarget([q("q1"), step, toolMsg("s1-c", JSON.stringify(result)), a("a2")], idle)!;
+    expect(target.findings).toBe('region, profit\nWest, 1.5\nSay "hi", ok, ');
+  });
+
+  it("keys the answer by its text, so the key survives the chat being saved and reloaded", () => {
+    const live = followUpTarget([q("q1", "Profit?"), a("live-id", "root = Card()")], idle)!;
+    const reloaded = followUpTarget([q("other-id", "Profit?"), a("saved-id", "root = Card()")], idle)!;
+    expect(live.key).toBe(reloaded.key);
+    expect(followUpTarget([q("q1", "Profit?"), a("x", "root = Table()")], idle)!.key).not.toBe(live.key);
+  });
+
+  it("is null while an answer is streaming, after an error, or when a question is unanswered", () => {
+    const msgs = [q("q1"), a("a1")];
+    expect(followUpTarget(msgs, { isRunning: true, hasError: false })).toBeNull();
+    expect(followUpTarget(msgs, { isRunning: false, hasError: true })).toBeNull();
+    expect(followUpTarget([...msgs, q("q2")], idle)).toBeNull();
+    expect(followUpTarget([], idle)).toBeNull();
+  });
+
+  it("is null for an answer with no text (stopped before it wrote anything)", () => {
+    expect(followUpTarget([q("q1"), a("a1", "")], idle)).toBeNull();
+  });
+});

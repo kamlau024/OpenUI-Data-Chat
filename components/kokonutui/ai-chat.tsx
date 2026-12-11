@@ -71,6 +71,8 @@ export interface AIChatProps {
   errorText?: string | null;
   /** DataChat: label beside the thinking orb. */
   thinkingLabel?: string;
+  /** DataChat: shown just above the composer (e.g. suggested follow-ups). */
+  aboveComposer?: ReactNode;
 }
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
@@ -255,6 +257,7 @@ export default function AIChat({
   onSelect,
   errorText,
   thinkingLabel,
+  aboveComposer,
 }: AIChatProps) {
   const isDemo = messagesProp === undefined;
   const demo = useDemoChat(isDemo);
@@ -408,6 +411,7 @@ export default function AIChat({
           />
         </div>
 
+        {aboveComposer}
         <Composer
           initial={isDemo ? DEMO_DRAFT : ""}
           onSend={send}

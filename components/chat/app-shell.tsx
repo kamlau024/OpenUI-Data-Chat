@@ -6,6 +6,7 @@ import { useSystemThemeMode } from "@openuidev/react-ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { InspectPanel } from "@/components/inspect/inspect-panel";
 import { llm } from "@/lib/client/llm";
+import { createSuggestionCache } from "@/lib/client/suggestions";
 import { createLocalChat, safeStore } from "@/lib/client/threads-storage";
 import { Drawer } from "./drawer";
 import { Header } from "./header";
@@ -15,7 +16,9 @@ import { darkTheme, lightTheme } from "./theme";
 import { ThreadView } from "./thread-view";
 
 export function AppShell() {
-  const chat = useMemo(() => createLocalChat(llm, safeStore(window)), []);
+  const store = useMemo(() => safeStore(window), []);
+  const chat = useMemo(() => createLocalChat(llm, store), [store]);
+  const suggestionCache = useMemo(() => createSuggestionCache(store), [store]);
   const [selectedId, select] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<"chats" | "inspect" | null>(null);
   const closeDrawer = useCallback(() => setDrawer(null), []);
@@ -37,7 +40,7 @@ export function AppShell() {
                 <Sidebar />
               </aside>
               <main className="min-w-0 flex-1 px-3 sm:px-4">
-                <ThreadView />
+                <ThreadView suggestionCache={suggestionCache} />
               </main>
               <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-zinc-100 border-l bg-zinc-50 lg:block dark:border-zinc-800 dark:bg-zinc-900">
                 <InspectPanel />

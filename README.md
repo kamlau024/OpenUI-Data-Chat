@@ -12,6 +12,7 @@ Ask plain-English questions about the **Superstore** sales dataset (9,994 orders
 
 - **Generative UI with [OpenUI](https://github.com/thesysdev/openui).** The model writes its answer in OpenUI Lang, and the browser renders it progressively as real components (bar and line charts, tables, stat cards) while it streams.
 - **The model never sees the whole dataset.** It sees the table's schema and gets one tool, `run_query`, which runs read-only SQL against an embedded DuckDB. Only the query results (at most 200 rows) go back to the model.
+- **Suggested follow-ups.** After each answer, three next questions appear as pills above the input. They come from a separate small model call (`/api/suggest`) that sees the question and the first rows of the result, so it suggests drill-downs instead of repeating the answer.
 - **Every answer can be checked.** The "How this was answered" panel shows each query's SQL, row count, timing and raw result rows.
 - **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting, and on phones the side panels open as drawers.
 
@@ -44,6 +45,7 @@ flowchart LR
 | Path | What's there |
 | --- | --- |
 | `app/api/chat/route.ts` | Chat endpoint: validation, rate limit, `streamText` |
+| `app/api/suggest/route.ts` | Three follow-up questions per answer (`generateText` with a schema) |
 | `lib/data/` | `DataSource` interface and the DuckDB implementation |
 | `lib/sql/guard.ts` | Checks the model's SQL before it runs |
 | `lib/ai/` | System prompt, `run_query` tool, history trimming and validation |
@@ -56,10 +58,11 @@ flowchart LR
 An open demo that runs model-written SQL needs several layers of protection:
 
 - **The query guard** (`lib/sql/guard.ts`) rejects anything that isn't a single `SELECT`/`WITH`: write and admin keywords, file-reading functions, and stacked statements.
+- **A function allowlist.** DuckDB parses each query (`json_serialize_sql`), and every function it calls must be on a short list of aggregate, window, number, date and text functions (`lib/data/duckdb-functions.ts`). Functions that can turn a tiny input into gigabytes, like `repeat` or `range`, never run.
 - **DuckDB checks the statement itself.** The query is parsed and must be exactly one `SELECT` statement. It runs wrapped in `LIMIT 201` with a 5-second timeout.
-- **DuckDB is locked down.** The table loads from Parquet into memory, then `enable_external_access=false` and `lock_configuration=true` stop any query from reading files or URLs or changing settings.
+- **DuckDB is locked down.** The table loads from Parquet into memory with a 512 MB memory cap, 2 threads and no spilling to disk. Then `enable_external_access=false` and `lock_configuration=true` stop any query from reading files or URLs or changing settings.
 - **Input limits.** Questions are capped at 1,000 characters, and the history is checked, trimmed to 20 messages and kept under a size cap.
-- **Cost limits.** Each IP gets 20 questions an hour, and the whole site gets 500 a day (Upstash Redis). Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
+- **Cost limits.** Each IP gets 20 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (60 an hour per IP, 1,500 a day) and are cached in the browser per answer. Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
 
 ## Running locally
 

@@ -7,6 +7,7 @@ import { runQueryTool } from "@/lib/ai/run-query-tool";
 import { config } from "@/lib/config";
 import { getDataSource } from "@/lib/data";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/http";
 
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -23,9 +24,6 @@ function textOf(m: UIMessage): string {
   return m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 }
 
-function clientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-}
 
 export async function POST(req: Request) {
   let messages: UIMessage[];

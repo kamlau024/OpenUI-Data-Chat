@@ -23,7 +23,7 @@ const QUERY_RULES = [
   "Each order line is one row: sales, quantity, discount and profit are per line, so SUM them for totals; discount is a fraction (0.2 = 20%).",
 ];
 
-function describeSchema(schema: TableSchema[], dialect: string): string {
+export function describeSchema(schema: TableSchema[], dialect: string): string {
   const lines: string[] = [`SQL dialect: ${dialect === "duckdb" ? "DuckDB" : dialect}.`];
   for (const t of schema) {
     lines.push("", `Table \`${t.table}\` (${t.rowCount} rows):`);
