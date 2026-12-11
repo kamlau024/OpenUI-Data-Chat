@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const checkRateLimit = vi.fn();
+vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: (ip: string) => checkRateLimit(ip), getLimiters: () => null }));
+const streamText = vi.fn();
+vi.mock("ai", async (orig) => ({
+  ...(await orig<typeof import("ai")>()),
+  streamText: (opts: unknown) => streamText(opts),
+}));
+
+const post = (body: unknown, ip = "9.9.9.9") =>
+  new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": `${ip}, 10.0.0.1` },
+    body: JSON.stringify(body),
+  });
+const userMsg = (text: string) => ({ id: "u1", role: "user", parts: [{ type: "text", text }] });
+
+describe("POST /api/chat", () => {
+  beforeEach(() => {
+    checkRateLimit.mockReset();
+    streamText.mockReset();
+    streamText.mockReturnValue({ toUIMessageStreamResponse: () => new Response("stream") });
+  });
+
+  it("returns 429 with retryAfterSec when rate limited, keyed by the client IP", async () => {
+    checkRateLimit.mockResolvedValue({ ok: false, retryAfterSec: 120, scope: "ip" });
+    const { POST } = await import("@/app/api/chat/route");
+    const res = await POST(post({ messages: [userMsg("hi")] }));
+    expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body.retryAfterSec).toBe(120);
+    expect(body.error).toMatch(/limit/i);
+    expect(checkRateLimit).toHaveBeenCalledWith("9.9.9.9");
+    expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it("rejects a message over 1,000 characters", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    const res = await POST(post({ messages: [userMsg("x".repeat(1001))] }));
+    expect(res.status).toBe(400);
+    expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty or malformed body", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    expect((await POST(post({ messages: [] }))).status).toBe(400);
+    expect((await POST(post({ nope: 1 }))).status).toBe(400);
+  });
+
+  it("streams an answer with the run_query tool and the step limit", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    const res = await POST(post({ messages: [userMsg("profit by region")] }));
+    expect(res.status).toBe(200);
+    const opts = streamText.mock.calls[0][0];
+    expect(Object.keys(opts.tools)).toEqual(["run_query"]);
+    expect(opts.system).toContain("orders");
+    expect(opts.maxOutputTokens).toBe(2000);
+  });
+});
