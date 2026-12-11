@@ -2,7 +2,7 @@
  * Every tunable limit in one place (spec §5.3, §8). Change a value here,
  * not at the call site.
  */
-export const DEFAULT_OPENAI_MODEL = "gpt-5-mini";
+export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
 
 export const config = {
   MAX_ROWS: 200,
