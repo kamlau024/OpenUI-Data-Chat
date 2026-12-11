@@ -1,6 +1,7 @@
 import { DuckDBInstance, StatementType, type DuckDBConnection } from "@duckdb/node-api";
 import path from "node:path";
 import { config } from "@/lib/config";
+import { ALLOWED_FUNCTIONS, functionNames } from "./duckdb-functions";
 import { toJsonSafe } from "./serialize";
 import type { ColumnInfo, DataSource, QueryOptions, QueryResult, TableSchema } from "./types";
 
@@ -118,6 +119,9 @@ async function assertSingleSelect(conn: DuckDBConnection, sql: string): Promise<
   if (extracted.count !== 1) {
     throw new Error("Only a single SELECT statement is allowed");
   }
+  // Before prepare: planning folds constants, so prepare alone would already
+  // evaluate something like range(1000000000).
+  await assertAllowedFunctions(conn, sql);
   const prepared = await extracted.prepare(0);
   try {
     if (prepared.statementType !== StatementType.SELECT) {
@@ -125,5 +129,22 @@ async function assertSingleSelect(conn: DuckDBConnection, sql: string): Promise<
     }
   } finally {
     prepared.destroySync();
+  }
+}
+
+/**
+ * Reject any function outside ALLOWED_FUNCTIONS before running the query.
+ * DuckDB parses the SQL itself, so quoting ("repeat"), casing and syntax
+ * sugar (EXTRACT, LIKE) can't hide a function name the way they could from
+ * a regular expression.
+ */
+async function assertAllowedFunctions(conn: DuckDBConnection, sql: string): Promise<void> {
+  const reader = await conn.runAndReadAll("SELECT json_serialize_sql($1::VARCHAR) AS tree", [sql]);
+  const tree = JSON.parse(String(reader.getRowObjects()[0]?.tree)) as { error?: boolean; error_message?: string };
+  // json_serialize_sql only accepts SELECT statements.
+  if (tree.error) throw new Error("Only a single SELECT statement is allowed");
+  const blocked = functionNames(tree).find((name) => !ALLOWED_FUNCTIONS.has(name));
+  if (blocked) {
+    throw new Error(`The function ${blocked} isn't available here; use standard aggregates, window, date and text functions`);
   }
 }

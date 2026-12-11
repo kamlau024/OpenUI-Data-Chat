@@ -76,7 +76,7 @@ const FORBIDDEN_KEYWORDS =
   /\b(INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|ATTACH|DETACH|COPY|EXPORT|IMPORT|INSTALL|LOAD|PRAGMA|SET|CALL)\b/i;
 /** Table functions that read files or URLs, e.g. read_csv(...), parquet_scan(...). */
 const FILE_FUNCTIONS = /\b(read_\w+|\w+_scan|glob)\s*\(/i;
-/** Can build strings big enough to exhaust the function: DuckDB's memory_limit doesn't fully count them. */
+/** Cheap first filter only; the real control is the parser-based allowlist in lib/data/duckdb-functions.ts. */
 const STRING_BUILDERS = /\b(repeat|lpad|rpad)\s*\(/i;
 
 export function validateSql(sql: string): GuardResult {

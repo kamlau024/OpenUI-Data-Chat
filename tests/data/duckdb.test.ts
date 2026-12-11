@@ -57,7 +57,7 @@ describe("DuckDbDataSource", () => {
 
   it("times out long queries", async () => {
     await expect(
-      ds.runReadOnlyQuery("SELECT COUNT(*) FROM range(200000000) a, range(1000) b", { ...opts, timeoutMs: 50 }),
+      ds.runReadOnlyQuery("SELECT COUNT(*) FROM orders a, orders b, orders c", { ...opts, timeoutMs: 50 }),
     ).rejects.toThrow(/timed out/i);
   });
 
@@ -91,13 +91,38 @@ describe("DuckDbDataSource robustness", () => {
     expect(r.rowCount).toBe(4);
   });
 
-  it("caps DuckDB's memory so one query can't take the whole function", async () => {
-    const r = await ds.runReadOnlyQuery("SELECT current_setting('memory_limit') AS m, current_setting('threads') AS t", opts);
-    expect(r.rows[0]).toEqual({ m: "488.2 MiB", t: 2 });
+  it("caps DuckDB's memory and never spills to disk: a huge aggregate fails fast and cleanly", async () => {
+    // ~1.3 GB of text: past the 512 MB cap, and with no temp directory it can't offload.
+    const started = Date.now();
+    await expect(
+      ds.runReadOnlyQuery("SELECT length(string_agg(a.customer_name, '')) AS n FROM orders a, orders b", opts),
+    ).rejects.toThrow(/out of memory/i);
+    expect(Date.now() - started).toBeLessThan(4000);
+  });
+});
+
+describe("DuckDbDataSource function allowlist", () => {
+  it.each([
+    [`SELECT length("repeat"('x', 1000000000)) AS n`, "repeat"],
+    [`SELECT length(printf('%01000000000d', 1)) AS n`, "printf"],
+    [`SELECT length(format('{:>1000000000}', 'x')) AS n`, "format"],
+    [`SELECT len(range(1000000000)) AS n`, "range"],
+    [`SELECT len(list_resize([1], 1000000000)) AS n`, "list_resize"],
+    [`SELECT count(*) AS n FROM generate_series(1, 1000000000)`, "generate_series"],
+  ])("rejects %s before running it", async (sql, fn) => {
+    await expect(ds.runReadOnlyQuery(sql, opts)).rejects.toThrow(new RegExp(`function ${fn} isn't available`, "i"));
   });
 
-  it("refuses to spill to disk", async () => {
-    const r = await ds.runReadOnlyQuery("SELECT current_setting('max_temp_directory_size') AS d", opts);
-    expect(r.rows[0].d).toBe("0 bytes");
+  it.each([
+    "SELECT region, ROUND(SUM(profit), 2) AS p FROM orders GROUP BY 1 ORDER BY 2 DESC",
+    "SELECT strftime(order_date, '%Y-%m') AS m, SUM(sales) FROM orders WHERE EXTRACT(year FROM order_date) = 2017 GROUP BY 1",
+    "SELECT product_name, SUM(sales) s, RANK() OVER (ORDER BY SUM(sales) DESC) r FROM orders GROUP BY 1 QUALIFY r <= 10",
+    "SELECT discount > 0 AS discounted, AVG(profit), COUNT(*), COUNT(DISTINCT order_id) FROM orders GROUP BY 1",
+    "SELECT CASE WHEN profit < 0 THEN 'loss' ELSE 'gain' END k, COUNT(*) FROM orders WHERE customer_name LIKE 'A%' GROUP BY 1",
+    "SELECT date_trunc('month', order_date) m, SUM(sales) - LAG(SUM(sales)) OVER (ORDER BY 1) AS change FROM orders GROUP BY 1",
+    "SELECT state, CAST(SUM(quantity) AS INTEGER) q, MEDIAN(sales) FROM orders GROUP BY 1 HAVING COUNT(*) > 10",
+  ])("allows typical analysis: %s", async (sql) => {
+    const r = await ds.runReadOnlyQuery(sql, opts);
+    expect(r.rowCount).toBeGreaterThan(0);
   });
 });
