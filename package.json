@@ -9,7 +9,11 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prepare:data": "tsx scripts/prepare-data.ts"
+    "prepare:data": "tsx scripts/prepare-data.ts",
+    "generate": "openui generate lib/ai/library.ts --spec --out lib/ai/generated/spec.json --no-telemetry",
+    "predev": "pnpm generate",
+    "prebuild": "pnpm generate",
+    "pretest": "pnpm generate"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.148",
