@@ -1,0 +1,19 @@
+/**
+ * Every tunable limit in one place (spec §5.3, §8). Change a value here,
+ * not at the call site.
+ */
+export const DEFAULT_OPENAI_MODEL = "gpt-5-mini";
+
+export const config = {
+  MAX_ROWS: 200,
+  QUERY_TIMEOUT_MS: 5000,
+  MAX_TOOL_STEPS: 5,
+  MAX_MESSAGE_CHARS: 1000,
+  MAX_HISTORY_MESSAGES: 20,
+  HISTORY_TOOL_ROWS: 20,
+  RATE_PER_IP_PER_HOUR: 20,
+  RATE_GLOBAL_PER_DAY: 500,
+  MAX_OUTPUT_TOKENS: 2000,
+  /** Read lazily so tests and deploys can change it without a rebuild. */
+  openaiModel: (): string => process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
+} as const;
