@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import type { Message } from "@openuidev/react-headless";
+import { chatStatus, queriesFor, toCsv, errorText } from "@/lib/client/chat-view";
+
+const user = { id: "u", role: "user", content: "q" } as Message;
+const asst = (id: string, content = "") =>
+  ({
+    id,
+    role: "assistant",
+    content,
+    toolCalls: [{ id: `${id}-c`, type: "function", function: { name: "run_query", arguments: '{"sql":"SELECT 1","purpose":"p"}' } }],
+  }) as Message;
+const toolMsg = (callId: string, content: string) => ({ id: `t-${callId}`, role: "tool", toolCallId: callId, content }) as Message;
+const result = { sql: "SELECT region, profit FROM t", columns: ["region", "profit"], rows: [{ region: "West", profit: 1.5 }, { region: 'Say "hi", ok', profit: null }], rowCount: 2, truncated: false, durationMs: 4 };
+
+describe("chatStatus", () => {
+  it("maps thread state to the chat component's status", () => {
+    expect(chatStatus({ isRunning: false, messages: [user], hasError: false })).toBe("ready");
+    expect(chatStatus({ isRunning: true, messages: [user], hasError: false })).toBe("submitted");
+    expect(chatStatus({ isRunning: true, messages: [user, asst("a", "x")], hasError: false })).toBe("streaming");
+    expect(chatStatus({ isRunning: false, messages: [user], hasError: true })).toBe("error");
+  });
+
+  it("treats an answer followed by its tool result as streaming", () => {
+    expect(chatStatus({ isRunning: true, messages: [user, asst("a"), toolMsg("a-c", "{}")], hasError: false })).toBe("streaming");
+  });
+});
+
+describe("queriesFor", () => {
+  it("pairs an answer's run_query calls with their parsed results", () => {
+    const a = asst("a");
+    const all = [user, a, toolMsg("a-c", JSON.stringify(result))];
+    const qs = queriesFor(a as never, all);
+    expect(qs).toHaveLength(1);
+    expect(qs[0]).toMatchObject({ status: "complete", view: { kind: "result", rowCount: 2 } });
+  });
+
+  it("reports a running query with its SQL and no result yet", () => {
+    const a = asst("a");
+    const qs = queriesFor(a as never, [user, a]);
+    expect(qs[0]).toMatchObject({ status: "streaming", sql: "SELECT 1", view: null });
+  });
+});
+
+describe("toCsv", () => {
+  it("writes a header and quotes values with commas or quotes", () => {
+    expect(toCsv({ kind: "result", ...result })).toBe('region,profit\nWest,1.5\n"Say ""hi"", ok",');
+  });
+});
+
+describe("errorText", () => {
+  it("prefers the server's message", () => {
+    expect(errorText(new Error("You've reached the demo limit"))).toBe("You've reached the demo limit");
+    expect(errorText("plain")).toBe("plain");
+    expect(errorText(null)).toBeNull();
+  });
+});
+
+describe("retryPlan", async () => {
+  const { retryPlan } = await import("@/lib/client/chat-view");
+  const q1 = { id: "q1", role: "user", content: "first" } as Message;
+  const a1 = asst("a1", "answer");
+  const q2 = { id: "q2", role: "user", content: "second" } as Message;
+
+  it("retrying an answer re-asks the question before it and removes both", () => {
+    expect(retryPlan([q1, a1], "a1")).toEqual({ question: "first", remove: ["q1", "a1"] });
+  });
+
+  it("retrying a failed question re-asks that question", () => {
+    expect(retryPlan([q1, a1, q2], "q2")).toEqual({ question: "second", remove: ["q2"] });
+  });
+
+  it("returns null for an unknown id", () => {
+    expect(retryPlan([q1], "nope")).toBeNull();
+  });
+});

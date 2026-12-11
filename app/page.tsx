@@ -1,5 +1,5 @@
-import { ChatRoot } from "@/components/chat/chat-root";
+import { AppClient } from "@/components/chat/app-client";
 
 export default function Home() {
-  return <ChatRoot />;
+  return <AppClient />;
 }
