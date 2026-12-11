@@ -1,0 +1,99 @@
+import { DuckDBInstance } from "@duckdb/node-api";
+import path from "node:path";
+import { toJsonSafe } from "./serialize";
+import type { ColumnInfo, DataSource, QueryOptions, QueryResult, TableSchema } from "./types";
+
+const PARQUET_PATH = path.join(process.cwd(), "data", "orders.parquet");
+const TABLE = "orders";
+/** Text columns with at most this many distinct values get their values listed in the schema. */
+const MAX_SAMPLE_VALUES = 20;
+
+/**
+ * In-memory DuckDB loaded from the committed Parquet snapshot (spec §5.2).
+ *
+ * After loading, external access is switched off and the configuration is
+ * locked, so even a query that slips past the SQL guard cannot read files,
+ * reach the network or change settings.
+ */
+export class DuckDbDataSource implements DataSource {
+  readonly dialect = "duckdb" as const;
+  private instance: Promise<DuckDBInstance> | null = null;
+  private schema: Promise<TableSchema[]> | null = null;
+
+  private getInstance(): Promise<DuckDBInstance> {
+    this.instance ??= (async () => {
+      const db = await DuckDBInstance.create(":memory:");
+      const conn = await db.connect();
+      await conn.run(`CREATE TABLE ${TABLE} AS SELECT * FROM read_parquet('${PARQUET_PATH}')`);
+      await conn.run("SET enable_external_access = false");
+      await conn.run("SET lock_configuration = true");
+      conn.closeSync();
+      return db;
+    })();
+    return this.instance;
+  }
+
+  getSchema(): Promise<TableSchema[]> {
+    this.schema ??= this.loadSchema();
+    return this.schema;
+  }
+
+  private async loadSchema(): Promise<TableSchema[]> {
+    const conn = await (await this.getInstance()).connect();
+    try {
+      const read = async (sql: string) => (await conn.runAndReadAll(sql)).getRowObjects();
+      const described = await read(`DESCRIBE ${TABLE}`);
+      const columns: ColumnInfo[] = [];
+      let dateRange: TableSchema["dateRange"];
+      for (const row of described) {
+        const name = String(row.column_name);
+        const type = String(row.column_type);
+        const col: ColumnInfo = { name, type };
+        if (type === "VARCHAR") {
+          const [{ n }] = await read(`SELECT COUNT(DISTINCT "${name}") AS n FROM ${TABLE}`);
+          if (Number(n) <= MAX_SAMPLE_VALUES) {
+            const values = await read(`SELECT DISTINCT "${name}" AS v FROM ${TABLE} ORDER BY 1`);
+            col.sampleValues = values.map((v) => String(v.v));
+          }
+        }
+        if (type === "DATE" && !dateRange) {
+          const [r] = await read(`SELECT MIN("${name}") AS lo, MAX("${name}") AS hi FROM ${TABLE}`);
+          dateRange = { column: name, min: String(r.lo), max: String(r.hi) };
+        }
+        columns.push(col);
+      }
+      const [{ n }] = await read(`SELECT COUNT(*) AS n FROM ${TABLE}`);
+      return [{ table: TABLE, rowCount: Number(n), columns, dateRange }];
+    } finally {
+      conn.closeSync();
+    }
+  }
+
+  async runReadOnlyQuery(sql: string, { maxRows, timeoutMs }: QueryOptions): Promise<QueryResult> {
+    // One connection per query: interrupting it on timeout cannot affect other requests.
+    const conn = await (await this.getInstance()).connect();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      conn.interrupt();
+    }, timeoutMs);
+    const started = performance.now();
+    try {
+      // Fetch one extra row to detect truncation without counting the whole result.
+      const reader = await conn.runAndReadAll(`SELECT * FROM (${sql}) AS q LIMIT ${maxRows + 1}`);
+      const durationMs = Math.round(performance.now() - started);
+      const all = reader.getRowObjects();
+      const truncated = all.length > maxRows;
+      const rows = all.slice(0, maxRows).map((r) =>
+        Object.fromEntries(Object.entries(r).map(([k, v]) => [k, toJsonSafe(v)])),
+      );
+      return { columns: reader.columnNames(), rows, rowCount: rows.length, truncated, durationMs };
+    } catch (err) {
+      if (timedOut) throw new Error(`Query timed out after ${timeoutMs} ms`);
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      conn.closeSync();
+    }
+  }
+}
