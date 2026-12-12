@@ -4,6 +4,7 @@ import { useThread, type Message } from "@openuidev/react-headless";
 import { useMemo } from "react";
 import AIChat, { type ChatMessage } from "@/components/kokonutui/ai-chat";
 import { chatStatus, errorText, followUpTarget, groupAnswers, retryPlan, toCsv } from "@/lib/client/chat-view";
+import type { PromptHistory } from "@/lib/client/prompt-history";
 import type { SuggestionCache } from "@/lib/client/suggestions";
 import { AnswerBody } from "./answer-body";
 import { EmptyState } from "./empty-state";
@@ -13,7 +14,7 @@ import { useFollowUps } from "./use-follow-ups";
 
 const textOf = (m: Message) => (typeof m.content === "string" ? m.content : "");
 
-export function ThreadView({ suggestionCache }: { suggestionCache: SuggestionCache }) {
+export function ThreadView({ promptHistory, suggestionCache }: { promptHistory: PromptHistory; suggestionCache: SuggestionCache }) {
   const { messages, isRunning, threadError, executingToolCallIds, processMessage, cancelMessage, deleteMessage } =
     useThread();
   const { selectedId, select } = useSelection();
@@ -21,6 +22,7 @@ export function ThreadView({ suggestionCache }: { suggestionCache: SuggestionCac
   const send = (text: string) => {
     if (isRunning || !text.trim()) return;
     select(null); // follow the new answer
+    promptHistory.add(text.trim());
     void processMessage({ role: "user", content: text.trim() });
   };
 
@@ -45,7 +47,7 @@ export function ThreadView({ suggestionCache }: { suggestionCache: SuggestionCac
     send(plan.question);
   };
 
-  if (messages.length === 0 && !isRunning) return <EmptyState onSend={send} />;
+  if (messages.length === 0 && !isRunning) return <EmptyState getPrompts={promptHistory.list} onSend={send} />;
 
   const latestAnswer = chatMessages.findLast((m) => m.role === "assistant")?.id ?? null;
 
@@ -54,6 +56,7 @@ export function ThreadView({ suggestionCache }: { suggestionCache: SuggestionCac
       aboveComposer={<FollowUpPills onPick={send} suggestions={followUps} />}
       className="mx-auto h-full max-w-3xl"
       errorText={errorText(threadError)}
+      getPrompts={promptHistory.list}
       messages={chatMessages}
       onRetry={retry}
       onSelect={(id) => select(id)}

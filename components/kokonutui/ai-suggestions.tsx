@@ -32,6 +32,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePromptHistory } from "@/lib/client/use-prompt-history";
 import { cn } from "@/lib/utils";
 
 export interface Suggestion {
@@ -52,6 +53,8 @@ export interface AISuggestionsProps {
   /** Shown above the chips in an empty chat. */
   greeting?: string;
   placeholder?: string;
+  /** Earlier prompts, oldest first; Up and Down walk through them. */
+  getPrompts?: () => string[];
   className?: string;
 }
 
@@ -158,6 +161,7 @@ export default function AISuggestions({
   onSend,
   greeting = "What can I help with?",
   placeholder = "Ask anything",
+  getPrompts,
   className,
 }: AISuggestionsProps) {
   const group = useId();
@@ -165,6 +169,7 @@ export default function AISuggestions({
   const demo = useDemo();
   const [hovered, setHovered] = useState<Suggestion | null>(null);
   const [value, setValue] = useState("");
+  const walkHistory = usePromptHistory(getPrompts, setValue);
 
   const turn = demo.turns.at(-1);
   let suggestions = suggestionsProp ?? STARTERS;
@@ -239,6 +244,9 @@ export default function AISuggestions({
                 className="w-full bg-transparent text-[16px] text-zinc-900 outline-hidden placeholder:text-zinc-400 sm:text-[14px] dark:text-zinc-100 dark:placeholder:text-zinc-500"
                 onChange={(e) => setValue(e.target.value)}
                 onKeyDown={(e) => {
+                  if (walkHistory(e)) {
+                    return;
+                  }
                   // ⌥1 to ⌥9 (Alt elsewhere) pick the chip with that number.
                   // e.code, because ⌥ changes the character on a Mac.
                   const digit = DIGIT.exec(e.code);

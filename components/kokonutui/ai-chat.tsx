@@ -29,6 +29,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePromptHistory } from "@/lib/client/use-prompt-history";
 import { cn } from "@/lib/utils";
 
 export interface ChatMessage {
@@ -60,6 +61,8 @@ export interface AIChatProps {
   /** Called when a reply is rated, or the rating is taken back (null). */
   onFeedback?: (id: string, value: Feedback) => void;
   placeholder?: string;
+  /** Earlier prompts, oldest first; Up and Down walk through them. */
+  getPrompts?: () => string[];
   className?: string;
   /** OpenUIDataChat: render a reply's body yourself (e.g. OpenUI components). */
   renderReply?: (message: ChatMessage, streaming: boolean) => ReactNode;
@@ -251,6 +254,7 @@ export default function AIChat({
   onRetry,
   onFeedback,
   placeholder = "Ask anything",
+  getPrompts,
   className,
   renderReply,
   selectedId,
@@ -413,6 +417,7 @@ export default function AIChat({
 
         {aboveComposer}
         <Composer
+          getPrompts={getPrompts}
           initial={isDemo ? DEMO_DRAFT : ""}
           onSend={send}
           onStop={stop}
@@ -861,12 +866,14 @@ function JumpPill({
 }
 
 function Composer({
+  getPrompts,
   initial,
   placeholder,
   responding,
   onSend,
   onStop,
 }: {
+  getPrompts?: () => string[];
   initial: string;
   placeholder: string;
   responding: boolean;
@@ -874,6 +881,7 @@ function Composer({
   onStop: () => void;
 }) {
   const [value, setValue] = useState(initial);
+  const walkHistory = usePromptHistory(getPrompts, setValue);
   const ref = useRef<HTMLTextAreaElement>(null);
   const canSend = value.trim().length > 0 && !responding;
 
@@ -897,6 +905,9 @@ function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (walkHistory(event)) {
+      return;
+    }
     if (
       event.key === "Enter" &&
       !event.shiftKey &&

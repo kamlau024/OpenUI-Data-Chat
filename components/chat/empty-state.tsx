@@ -6,7 +6,7 @@ import { Logo } from "./logo";
 
 export const STARTERS: Suggestion[] = DATASET.starters;
 
-export function EmptyState({ onSend }: { onSend: (text: string) => void }) {
+export function EmptyState({ getPrompts, onSend }: { getPrompts: () => string[]; onSend: (text: string) => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-4">
       <div className="mb-6 text-center">
@@ -16,6 +16,7 @@ export function EmptyState({ onSend }: { onSend: (text: string) => void }) {
       </div>
       <AISuggestions
         className="min-h-0 max-w-xl"
+        getPrompts={getPrompts}
         greeting="Try one of these, or ask your own"
         onSend={onSend}
         placeholder="Ask about the data…"

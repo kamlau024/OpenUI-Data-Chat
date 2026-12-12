@@ -49,6 +49,7 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 
 - **The model never sees the whole dataset.** It sees a description of the seven tables and gets one tool, `run_query`, which runs read-only SQL against an embedded DuckDB. Only the query results (at most 200 rows) go back to the model.
 - **Suggested follow-ups.** After each answer, three next questions appear as pills above the input. They come from a separate small model call (`/api/suggest`) that sees the question and the first rows of the result, so it suggests drill-downs instead of repeating the answer.
+- **Prompt history.** Press the up arrow in the input to walk back through your earlier prompts, and the down arrow to come forward again.
 - **Every answer can be checked.** The "How this was answered" panel shows each query's SQL, row count, timing and raw result rows.
 - **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting, and on phones the side panels open as drawers.
 

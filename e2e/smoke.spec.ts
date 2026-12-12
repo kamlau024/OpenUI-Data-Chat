@@ -35,4 +35,24 @@ test("a starter question becomes a chart with its SQL in the inspect panel", asy
   await expect(page.locator("main")).toContainText(suggestion);
   await expect(inspect).toContainText("2 of 2", { ignoreCase: true, timeout: 60_000 });
   await expect(page.locator("main")).not.toContainText(/went wrong|Unexpected part|too large/i);
+
+  // Up walks back through earlier prompts, Down returns to the unsent draft.
+  const input = page.getByRole("textbox", { name: "Message" });
+  const starter = "What are the top 10 product categories by sales?";
+  await input.fill("my draft");
+  await input.press("ArrowUp");
+  await expect(input).toHaveValue(suggestion);
+  await input.press("ArrowUp");
+  await expect(input).toHaveValue(starter);
+  await input.press("ArrowDown");
+  await input.press("ArrowDown");
+  await expect(input).toHaveValue("my draft");
+
+  // The history also works on the start screen, after a reload.
+  await page.reload();
+  await page.getByRole("button", { name: "New chat" }).first().click();
+  await expect(page.getByRole("button", { name: "Top 10 categories" })).toBeVisible();
+  await input.press("ArrowUp");
+  await input.press("ArrowUp");
+  await expect(input).toHaveValue(starter);
 });
