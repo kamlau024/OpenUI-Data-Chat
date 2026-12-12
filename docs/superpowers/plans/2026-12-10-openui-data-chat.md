@@ -26,7 +26,7 @@ claude_sessions:
 - Secrets live only in `.env.local` and Vercel env. `.env.example` lists `OPENAI_API_KEY`, `OPENAI_MODEL`, `DATA_SOURCE`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
 - Limits (in `lib/config.ts`, one place): `MAX_ROWS=200`, `QUERY_TIMEOUT_MS=5000`, `MAX_TOOL_STEPS=5`, `MAX_MESSAGE_CHARS=1000`, `MAX_HISTORY_MESSAGES=20`, `HISTORY_TOOL_ROWS=20`, `RATE_PER_IP_PER_HOUR=20`, `RATE_GLOBAL_PER_DAY=500`.
 - Route handlers that touch DuckDB use `export const runtime = "nodejs"`.
-- Repo `kamlau024/openui-data-chat`, MIT license.
+- Repo `kamlau024/OpenUI-Data-Chat`, MIT license.
 - 👤 marks a step for the owner (Kam) to write: 5–10 lines where their judgment shapes behavior. The implementer prepares the file and the TODO, then pauses for the owner.
 
 ## Review Focus
@@ -255,7 +255,7 @@ scripts/eval.ts                  answer eval (manual, costs tokens)
   - Loading the key `ai-data-chat:v0:…` is ignored.
 - [ ] **Step 2:** Run them: FAIL. Implement. Run them: PASS.
 - [ ] **Step 3:** Build the layout to match `styled-v3.html`:
-  - **Header:** logo, "Superstore · 9,994 order lines · 2014–2017", and a GitHub link to `https://github.com/kamlau024/openui-data-chat`.
+  - **Header:** logo, "Superstore · 9,994 order lines · 2014–2017", and a GitHub link to `https://github.com/kamlau024/OpenUI-Data-Chat`.
   - **Sidebar:** "+ New chat" and recent chats.
   - **Thread view:** built from the AI Chat parts.
   - **Above each answer:** AI Tool Calls (`Ran run_query · N rows · X ms`).
@@ -319,7 +319,7 @@ scripts/eval.ts                  answer eval (manual, costs tokens)
 - [ ] **Step 1:** Write the README: what it is, the live URL, a screenshot and GIF, the Mermaid architecture diagram from the spec, how the guardrails work (guard + DuckDB lockdown + rate limits), running locally, and "Switching to Postgres" (implement `DataSource`, set `DATA_SOURCE=postgres`).
 - [ ] **Step 2:** CI on push and PR runs `pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck && pnpm test && pnpm build`. Playwright and eval are excluded because they need a key.
 - [ ] **Step 3:** Run a secret scan of the history before publishing: `git log -p | grep -E "sk-[A-Za-z0-9]|UPSTASH_REDIS_REST_TOKEN="` should return nothing.
-- [ ] **Step 4:** **Confirm with the owner**, then run `gh repo create kamlau024/openui-data-chat --public --source . --push`. Check that CI goes green.
+- [ ] **Step 4:** **Confirm with the owner**, then run `gh repo create kamlau024/OpenUI-Data-Chat --public --source . --push`. Check that CI goes green.
 - [ ] **Step 5:** 👤 **Owner:** in the Vercel dashboard, add Upstash Redis from the Marketplace to the `ai-data-chat` project. This injects the env vars.
 - [ ] **Step 6:** Connect the Vercel project to the GitHub repo, then run `vercel deploy --prod` after confirming with the owner. On the production URL: `/api/health` returns 9994, a starter chip produces a chart, and the 21st question within an hour shows the limit message.
 - [ ] **Step 7:** Commit `docs: README, license, CI`, then push.

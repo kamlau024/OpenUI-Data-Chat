@@ -173,7 +173,7 @@ Why not the plain OpenAI SDK `runTools()` stream used by the analytics cookbook:
 
 ## 10. Repo, docs and deploy
 
-- **Repo:** public `github.com/kamlau024/openui-data-chat` (also the header's GitHub link). Vercel project `ai-data-chat`, served at https://openui-data-chat.vercel.app.
+- **Repo:** public `github.com/kamlau024/OpenUI-Data-Chat` (also the header's GitHub link). Vercel project `ai-data-chat`, served at https://openui-data-chat.vercel.app.
 - **Who does what:** Claude creates the repo, pushes, and runs Vercel deploys through the already-signed-in `gh` and `vercel` CLIs, confirming with the owner right before anything is first made public. The owner puts `OPENAI_API_KEY` into `.env.local` and the Vercel project env themselves (never pasted in chat), sets the OpenAI spending cap, and adds the Upstash integration from the Vercel dashboard (accepting its terms).
 - **Scope and order:** no deadline, so everything in this doc is in scope, including the Playwright smoke test, README GIF, multi-query panel lists, phone drawers and dark mode. Build order is still a thin end-to-end slice first (one question → one chart, deployed to Vercel to retire the DuckDB risk), then the rest.
 - Public GitHub repo with an MIT license and a README: what it is, a screenshot or GIF, the architecture diagram (Mermaid), how the guardrails work, how to run locally, and how to switch to Postgres.

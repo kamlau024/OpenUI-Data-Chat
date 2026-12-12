@@ -10,7 +10,7 @@ function GithubMark({ className }: { className?: string }) {
   );
 }
 
-export const REPO_URL = "https://github.com/kamlau024/openui-data-chat";
+export const REPO_URL = "https://github.com/kamlau024/OpenUI-Data-Chat";
 
 export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?: () => void; onToggleInspect?: () => void }) {
   return (
