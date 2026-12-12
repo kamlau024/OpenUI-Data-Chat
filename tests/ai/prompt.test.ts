@@ -7,13 +7,18 @@ describe("buildSystemPrompt", async () => {
   const prompt = buildSystemPrompt(await ds.getSchema(), ds.dialect);
 
   it("describes the data from the live schema", () => {
-    expect(prompt).toContain("orders");
-    expect(prompt).toContain("sub_category");
-    for (const r of ["Central", "East", "South", "West"]) expect(prompt).toContain(r);
-    expect(prompt).toContain("2014-01-03");
-    expect(prompt).toContain("2017-12-30");
-    expect(prompt).toContain("9994");
+    for (const t of ["orders", "order_items", "products", "customers", "sellers", "payments", "reviews"]) {
+      expect(prompt).toContain(`Table \`${t}\``);
+    }
+    for (const v of ["health_beauty", "boleto", "2016-09-04", "2018-10-17", "99441"]) expect(prompt).toContain(v);
     expect(prompt.toLowerCase()).toContain("duckdb");
+  });
+
+  it("warns about the traps in this data", () => {
+    expect(prompt).toContain("customer_unique_id");
+    expect(prompt).toMatch(/Aggregate each to one row per order_id/);
+    expect(prompt).toContain("Brazilian reais");
+    expect(prompt).not.toMatch(/superstore|US dollars/i);
   });
 
   it("requires every number to come from a query this turn", () => {

@@ -12,6 +12,8 @@ export type ColumnInfo = {
 
 export type TableSchema = {
   table: string;
+  /** What a row is and how to read the columns, for the prompt and the side panel. */
+  description?: string;
   rowCount: number;
   columns: ColumnInfo[];
   dateRange?: { column: string; min: string; max: string };

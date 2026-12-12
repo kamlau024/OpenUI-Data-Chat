@@ -16,7 +16,7 @@ const firstMsg = (content: string) => ({ id: "u1", role: "user", content }) as U
 
 describe("createLocalChat storage", () => {
   it("uses a versioned key prefix", () => {
-    expect(STORAGE_PREFIX).toBe("ai-data-chat:v1");
+    expect(STORAGE_PREFIX).toBe("openui-data-chat:v2");
   });
 
   it("creates a thread titled from the first question and lists it", async () => {
@@ -55,7 +55,7 @@ describe("createLocalChat storage", () => {
   });
 
   it("ignores data saved under an older version prefix", async () => {
-    const store = memoryStore({ "ai-data-chat:v0:threads": JSON.stringify([{ id: "old", title: "x", createdAt: 1 }]) });
+    const store = memoryStore({ "ai-data-chat:v1:threads": JSON.stringify([{ id: "old", title: "x", createdAt: 1 }]) });
     const { storage } = createLocalChat(fakeLlm, store);
     expect((await storage!.thread!.listThreads()).threads).toEqual([]);
   });

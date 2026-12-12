@@ -8,7 +8,7 @@ import {
 } from "@openuidev/react-headless";
 
 /** Bump the version when the saved shape changes; old data is then ignored, never parsed. */
-export const STORAGE_PREFIX = "ai-data-chat:v1";
+export const STORAGE_PREFIX = "openui-data-chat:v2";
 
 export type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

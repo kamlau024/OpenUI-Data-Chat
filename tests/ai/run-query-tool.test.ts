@@ -6,13 +6,13 @@ import type { DataSource } from "@/lib/data";
 describe("executeRunQuery", () => {
   it("returns the result plus the SQL that ran", async () => {
     const out = await executeRunQuery(new DuckDbDataSource(), {
-      sql: "SELECT region, ROUND(SUM(profit), 2) AS profit FROM orders GROUP BY 1 ORDER BY 2 DESC",
-      purpose: "profit by region",
+      sql: "SELECT payment_type, ROUND(SUM(payment_value), 2) AS paid FROM payments WHERE payment_value > 0 GROUP BY 1 ORDER BY 2 DESC",
+      purpose: "payments by method",
     });
     expect("error" in out).toBe(false);
     if (!("error" in out)) {
       expect(out.rowCount).toBe(4);
-      expect(out.rows[0]).toEqual({ region: "West", profit: 108418.45 });
+      expect(out.rows[0]).toEqual({ payment_type: "credit_card", paid: 12542084.19 });
       expect(out.sql).toContain("GROUP BY");
     }
   });

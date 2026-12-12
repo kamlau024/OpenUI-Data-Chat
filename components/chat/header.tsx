@@ -1,4 +1,5 @@
 import { PanelLeft, PanelRight } from "lucide-react";
+import { DATASET } from "@/lib/data/dataset";
 import { Logo } from "./logo";
 
 function GithubMark({ className }: { className?: string }) {
@@ -10,7 +11,6 @@ function GithubMark({ className }: { className?: string }) {
 }
 
 export const REPO_URL = "https://github.com/kamlau024/openui-data-chat";
-export const DATASET_URL = "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final";
 
 export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?: () => void; onToggleInspect?: () => void }) {
   return (
@@ -23,8 +23,8 @@ export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?:
         <span className="font-semibold text-[14px] tracking-tight">OpenUIDataChat</span>
       </div>
       <div className="flex items-center gap-3 text-[12px] text-zinc-500">
-        <a className="hidden underline-offset-4 hover:text-zinc-900 hover:underline sm:inline dark:hover:text-zinc-100" href={DATASET_URL} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">
-          Superstore · 9,994 order lines · 2014–2017
+        <a className="hidden underline-offset-4 hover:text-zinc-900 hover:underline sm:inline dark:hover:text-zinc-100" href={DATASET.url} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">
+          {DATASET.label}
         </a>
         <a className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-zinc-600 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" href={REPO_URL} rel="noreferrer" target="_blank">
           <GithubMark className="size-3.5" /> <span className="max-[359px]:sr-only">GitHub</span>

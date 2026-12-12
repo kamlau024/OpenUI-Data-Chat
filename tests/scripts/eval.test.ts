@@ -35,21 +35,22 @@ describe("hasNumber", () => {
 });
 
 describe("evalCases", () => {
-  it("has ten cases, each with a question", () => {
-    expect(evalCases).toHaveLength(10);
+  it("has twelve cases, each with a question", () => {
+    expect(evalCases).toHaveLength(12);
     for (const c of evalCases) expect(c.question.length).toBeGreaterThan(5);
   });
 
-  it("profit by region passes on the true numbers and fails on wrong ones", () => {
-    const c = evalCases[0];
-    const good = result([
-      { region: "West", p: 108418.45 },
-      { region: "East", p: 91522.78 },
-      { region: "South", p: 46749.43 },
-      { region: "Central", p: 39706.36 },
-    ]);
-    expect(c.expect("West leads", [good], 1)).toBeNull();
-    expect(c.expect("West leads", [result([{ region: "West", p: 1 }])], 1)).not.toBeNull();
+  it("the customer count fails when orders are counted instead of people", () => {
+    const c = evalCases.find((x) => /different customers/i.test(x.question))!;
+    expect(c.expect("", [result([{ n: 96_096 }])], 1)).toBeNull();
+    expect(c.expect("", [result([{ n: 99_441 }])], 1)).not.toBeNull();
+  });
+
+  it("the totals case fails on the double-counted join", () => {
+    const c = evalCases.find((x) => /total payments/i.test(x.question))!;
+    const good = { sales: 13_591_643.7, freight: 2_251_909.54, paid: 16_008_872.12 };
+    expect(c.expect("", [result([good])], 1)).toBeNull();
+    expect(c.expect("", [result([{ ...good, sales: 14_209_115.34 }])], 1)).not.toBeNull();
   });
 
   it("the weather case fails if a query ran", () => {

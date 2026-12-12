@@ -30,8 +30,8 @@ export function parseSuggestInput(body: unknown): SuggestInput | string {
 /** The suggestion call's prompt: small on purpose (no OpenUI instructions, no result rows). */
 export function buildSuggestPrompt(schemaText: string, input: SuggestInput): { system: string; prompt: string } {
   const system = [
-    `You suggest ${config.SUGGEST_COUNT} follow-up questions a visitor could ask next about a sales dataset.`,
-    "Each one must be answerable from the table below alone, build on or branch off the last question, and differ from the others.",
+    `You suggest ${config.SUGGEST_COUNT} follow-up questions a visitor could ask next about an e-commerce dataset.`,
+    "Each one must be answerable from the tables below alone, build on or branch off the last question, and differ from the others.",
     "Never ask something the answer already shows: go one step further (drill down, compare, change the time period or break it down another way).",
     "Write them as the visitor would type them: plain English, under 60 characters, no numbering.",
     "If the last question was off-topic or unanswerable, suggest good first questions about the data instead.",

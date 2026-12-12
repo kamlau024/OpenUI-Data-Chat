@@ -4,7 +4,7 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/data", () => ({
   getDataSource: () => ({
     runReadOnlyQuery: async () => {
-      throw new Error("IO Error: /var/task/data/orders.parquet not found");
+      throw new Error("IO Error: /var/task/data/olist/orders.parquet not found");
     },
   }),
 }));

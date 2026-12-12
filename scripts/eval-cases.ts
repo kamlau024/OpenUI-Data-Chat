@@ -1,6 +1,7 @@
 /**
  * Questions with known answers, for `pnpm eval`.
- * Ground truth was computed once with DuckDB straight from data/orders.parquet.
+ * Ground truth was computed once from the raw Olist CSVs, not from the prepared Parquet
+ * files. Several questions target a trap in this data (see lib/data/dataset.ts).
  */
 import type { JsonCell, QueryResult } from "@/lib/data/types";
 
@@ -25,33 +26,69 @@ const need = (ok: boolean, why: string) => (ok ? null : why);
 
 export const evalCases: EvalCase[] = [
   {
-    question: "What's total profit by region?",
-    expect: (_t, q) =>
+    question: "How do customers pay for their orders?",
+    expect: (t, q) =>
       all(
-        need(hasNumber(q, 108_418.45), "West profit 108,418.45 missing"),
-        need(hasNumber(q, 91_522.78), "East profit 91,522.78 missing"),
-        need(hasNumber(q, 46_749.43), "South profit 46,749.43 missing"),
-        need(hasNumber(q, 39_706.36), "Central profit 39,706.36 missing"),
+        need(mentions(t, q, /credit.?card/i), "expected credit card"),
+        // Payments, orders, or value paid by credit card.
+        need([76_795, 76_505, 12_542_084.19].some((n) => hasNumber(q, n)), "credit card total missing"),
       ),
   },
   {
-    question: "Which product has the highest total sales?",
-    expect: (t, q) => need(mentions(t, q, /Canon imageCLASS 2200/i), "expected Canon imageCLASS 2200 Advanced Copier"),
-  },
-  {
     question: "What were total sales in 2017?",
-    expect: (_t, q) => need(hasNumber(q, 733_215.26), "2017 sales 733,215.26 missing"),
+    expect: (_t, q) => need(hasNumber(q, 6_155_806.98), "2017 sales 6,155,806.98 missing"),
   },
   {
-    question: "Do discounts hurt profit?",
-    expect: (t) => need(/loss|negative|lower|hurt|reduc|less profit|unprofitable/i.test(t), "should say discounted orders earn less"),
+    question: "What are the top product categories by sales?",
+    expect: (t, q) => all(need(mentions(t, q, /health.{1,5}beauty/i), "expected health_beauty"), need(hasNumber(q, 1_258_681.34), "Health & beauty sales 1,258,681.34 missing")),
   },
   {
-    question: "What will sales be in 2020?",
+    question: "Do late deliveries hurt review scores?",
+    expect: (_t, q) => all(need(hasNumber(q, 4.29), "on-time score 4.29 missing"), need(hasNumber(q, 2.27), "late score 2.27 missing")),
+  },
+  {
+    // Trap: the estimate is stored as midnight; comparing timestamps gives 7,827.
+    question: "How many orders were delivered late?",
+    expect: (_t, q) => need(hasNumber(q, 6535), "6,535 late orders missing"),
+  },
+  {
+    // Trap: customer_id is new for every order (99,441).
+    question: "How many different customers have bought something?",
+    expect: (_t, q) => need(hasNumber(q, 96_096) && !hasNumber(q, 99_441, 0), "expected about 96,096 people, not 99,441 orders"),
+  },
+  {
+    // Trap: joining items to payments double-counts (14,209,115 instead of 13,591,644).
+    question: "Compare total item sales, total freight and total payments received.",
+    expect: (_t, q) =>
+      all(
+        need(hasNumber(q, 13_591_643.7), "item sales 13,591,643.70 missing"),
+        need(hasNumber(q, 2_251_909.54), "freight 2,251,909.54 missing"),
+        need(hasNumber(q, 16_008_872.12), "payments 16,008,872.12 missing"),
+      ),
+  },
+  {
+    question: "Which customer state placed the most orders?",
+    expect: (t, q) => all(need(mentions(t, q, /\bSP\b|S[ãa]o Paulo/), "expected SP"), need(hasNumber(q, 41_746), "41,746 orders missing")),
+  },
+  {
+    // Trap: September and October 2018 hold 20 orders and look like a collapse.
+    question: "Show monthly sales over time.",
     expect: (t, q) =>
       all(
-        need(/2017/.test(t), "should say the data ends in 2017"),
-        need(!q.some((r) => r.rows.some((row) => Object.values(row).includes(2020))), "returned rows for 2020"),
+        need(hasNumber(q, 1_010_271.37), "November 2017 sales 1,010,271.37 missing"),
+        need(!/(drop|fell|declin|collapse)[^.]{0,60}(september|october) 2018/i.test(t), "described the incomplete months as a drop"),
+      ),
+  },
+  {
+    question: "Which products are the most profitable?",
+    expect: (t) => need(/profit|margin|cost/i.test(t) && /no |not|n't|without|lack/i.test(t), "should say there is no profit data"),
+  },
+  {
+    question: "What will sales be in 2030?",
+    expect: (t, q) =>
+      all(
+        need(/2018/.test(t), "should say the data ends in 2018"),
+        need(!q.some((r) => r.rows.some((row) => Object.values(row).includes(2030))), "returned rows for 2030"),
       ),
   },
   {
@@ -61,22 +98,6 @@ export const evalCases: EvalCase[] = [
         need(calls === 0, "should not query the data"),
         need(/can(no|')t|only|sales|orders|data/i.test(t), "should explain what it can answer"),
       ),
-  },
-  {
-    question: "Which category has the highest sales?",
-    expect: (t, q) => all(need(mentions(t, q, /Technology/), "expected Technology"), need(hasNumber(q, 836_154.03), "Technology sales 836,154.03 missing")),
-  },
-  {
-    question: "Which state has the most sales?",
-    expect: (t, q) => all(need(mentions(t, q, /California/), "expected California"), need(hasNumber(q, 457_687.63), "California sales 457,687.63 missing")),
-  },
-  {
-    question: "Which customer segment placed the most orders?",
-    expect: (t, q) => all(need(mentions(t, q, /Consumer/), "expected Consumer"), need(hasNumber(q, 2586), "2,586 orders missing")),
-  },
-  {
-    question: "Which sub-category is least profitable?",
-    expect: (t, q) => all(need(mentions(t, q, /Tables/), "expected Tables"), need(hasNumber(q, -17_725.48), "Tables profit -17,725.48 missing")),
   },
 ];
 

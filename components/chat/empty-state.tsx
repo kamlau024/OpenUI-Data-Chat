@@ -1,21 +1,17 @@
 "use client";
 
 import AISuggestions, { type Suggestion } from "@/components/kokonutui/ai-suggestions";
+import { DATASET } from "@/lib/data/dataset";
 import { Logo } from "./logo";
 
-export const STARTERS: Suggestion[] = [
-  { text: "What's total profit by region?", label: "Profit by region" },
-  { text: "What are the top 10 products by sales?", label: "Top 10 products by sales" },
-  { text: "Show monthly sales in 2017.", label: "Monthly sales in 2017" },
-  { text: "Do discounts hurt profit?", label: "Do discounts hurt profit?" },
-];
+export const STARTERS: Suggestion[] = DATASET.starters;
 
 export function EmptyState({ onSend }: { onSend: (text: string) => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-4">
       <div className="mb-6 text-center">
         <Logo className="mx-auto mb-3 size-12" />
-        <h1 className="font-semibold text-[22px] tracking-tight">Ask anything about four years of sales</h1>
+        <h1 className="font-semibold text-[22px] tracking-tight">Ask anything about 100,000 online orders</h1>
         <p className="text-[14px] text-zinc-500">Answers come back as charts and tables, with the SQL behind them.</p>
       </div>
       <AISuggestions

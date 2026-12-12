@@ -4,7 +4,7 @@
  *
  * An allowlist, not a denylist: DuckDB has hundreds of functions, and some turn
  * a tiny input into gigabytes (repeat, printf, range as a list, list_resize)
- * or run past the query timeout. Everything here works on the orders table's
+ * or run past the query timeout. Everything here works on the tables'
  * own values, so its output stays proportional to the data.
  * Add a function here if the eval shows the model needs it.
  */

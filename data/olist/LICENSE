@@ -1,0 +1,12 @@
+Brazilian E-Commerce Public Dataset by Olist
+https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+
+Published by Olist under the Creative Commons Attribution-NonCommercial-ShareAlike
+4.0 International license (CC BY-NC-SA 4.0):
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+The Parquet files in this folder are an adapted version, shared under the same
+license. Changes: converted from CSV to Parquet; some columns renamed or dropped;
+product categories translated to English; delivery_days and delivered_late added;
+review titles, review comments and the geolocation table left out.
+See scripts/prepare-data.ts for the exact steps.

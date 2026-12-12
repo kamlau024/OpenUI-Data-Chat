@@ -28,9 +28,9 @@ const record = async (ms: number) => {
 };
 
 await page.goto(base);
-await page.getByRole("button", { name: "Profit by region" }).waitFor();
+await page.getByRole("button", { name: "Monthly sales trend" }).waitFor();
 await record(1200);
-const clicked = page.getByRole("button", { name: "Profit by region" }).click();
+const clicked = page.getByRole("button", { name: "Monthly sales trend" }).click();
 await record(400);
 await clicked;
 while (!(await chart.isVisible())) await record(300);
@@ -43,7 +43,7 @@ execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "
 // Screenshot: a two-part question, so the inspect panel shows two queries.
 const shot = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await shot.goto(base);
-await shot.getByRole("textbox", { name: "Message" }).fill("Chart 2016 vs 2017 sales by category, then show which region grew fastest.");
+await shot.getByRole("textbox", { name: "Message" }).fill("Chart average review score for on-time vs late deliveries, then show which states get the most late deliveries.");
 await shot.keyboard.press("Enter");
 await shot.locator('main [class*="openui-"][class*="chart"]').first().waitFor({ timeout: 60_000 });
 await shot.waitForTimeout(3000);

@@ -1,59 +1,61 @@
 import { DuckDBInstance } from "@duckdb/node-api";
 import path from "node:path";
-import { existsSync } from "node:fs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { DATASET } from "@/lib/data/dataset";
 
-const PARQUET = path.resolve(__dirname, "../data/orders.parquet");
+const file = (table: string) => `'${path.resolve(__dirname, "../data/olist", `${table}.parquet`)}'`;
 
 async function q(sql: string) {
-  const db = await DuckDBInstance.create(":memory:");
-  const conn = await db.connect();
-  const reader = await conn.runAndReadAll(sql.replaceAll("$P", `'${PARQUET}'`));
-  return reader.getRowObjectsJson();
+  const conn = await (await DuckDBInstance.create(":memory:")).connect();
+  return (await conn.runAndReadAll(sql.replace(/\$(\w+)/g, (_, t) => file(t)))).getRowObjectsJson();
 }
 
-describe("data/orders.parquet", () => {
-  beforeAll(() => {
-    expect(existsSync(PARQUET), "run `pnpm prepare:data` first").toBe(true);
+describe("data/olist/*.parquet", () => {
+  it.each([
+    ["orders", 99_441], ["order_items", 112_650], ["products", 32_951], ["customers", 99_441],
+    ["sellers", 3_095], ["payments", 103_886], ["reviews", 99_224],
+  ])("%s has all %i rows", async (table, rows) => {
+    const [r] = await q(`SELECT COUNT(*) AS n FROM $${table}`);
+    expect(Number(r.n)).toBe(rows);
+    expect(DATASET.tables.map((t) => t.name)).toContain(table);
   });
 
-  it("has all 9,994 order lines", async () => {
-    const [r] = await q("SELECT COUNT(*) AS n FROM read_parquet($P)");
-    expect(Number(r.n)).toBe(9994);
+  it("keeps the totals of the raw CSVs", async () => {
+    const [i] = await q("SELECT ROUND(SUM(price), 2) AS price, ROUND(SUM(freight_value), 2) AS freight FROM $order_items");
+    expect(i).toEqual({ price: 13591643.7, freight: 2251909.54 });
+    const [p] = await q("SELECT ROUND(SUM(payment_value), 2) AS paid FROM $payments");
+    expect(p.paid).toBe(16008872.12);
   });
 
-  it("parses order dates as real dates spanning 2014-01-03..2017-12-30", async () => {
-    const [r] = await q(
-      "SELECT MIN(order_date)::VARCHAR AS lo, MAX(order_date)::VARCHAR AS hi, typeof(MIN(order_date)) AS t FROM read_parquet($P)",
-    );
-    expect(r).toEqual({ lo: "2014-01-03", hi: "2017-12-30", t: "DATE" });
+  it("compares delivery dates, not timestamps, so same-day arrivals aren't late", async () => {
+    const [r] = await q("SELECT COUNT(*) FILTER (delivered_late) AS late, COUNT(*) FILTER (delivered_late IS NULL) AS undelivered FROM $orders");
+    expect(Number(r.late)).toBe(6535);
+    expect(Number(r.undelivered)).toBe(2965);
   });
 
-  it("uses snake_case column names and keeps postal_code as text", async () => {
-    const cols = await q("DESCRIBE SELECT * FROM read_parquet($P)");
-    const byName = Object.fromEntries(cols.map((c) => [c.column_name, c.column_type]));
-    expect(Object.keys(byName)).toEqual([
-      "row_id", "order_id", "order_date", "ship_date", "ship_mode", "customer_id", "customer_name",
-      "segment", "country", "city", "state", "postal_code", "region", "product_id", "category",
-      "sub_category", "product_name", "sales", "quantity", "discount", "profit",
-    ]);
-    expect(byName.postal_code).toBe("VARCHAR");
-    expect(byName.sales).toBe("DOUBLE");
-    expect(byName.quantity).toBe("INTEGER");
+  it("has an English category for every product", async () => {
+    const rows = await q("SELECT DISTINCT category FROM $products");
+    const names = rows.map((r) => r.category);
+    expect(names).toContain("health_beauty");
+    expect(names).toContain("kitchen_portables_and_food_preparators");
+    expect(names).toContain("unknown");
+    expect(names).not.toContain(null);
+    expect(names).not.toContain("beleza_saude");
   });
 
-  it("matches known West-region profit", async () => {
-    const [r] = await q(
-      "SELECT ROUND(SUM(profit) FILTER (WHERE region='West'), 2) AS p FROM read_parquet($P)",
-    );
-    expect(Number(r.p)).toBe(108418.45);
+  it("links every row to its parent table", async () => {
+    const [r] = await q(`SELECT
+      (SELECT COUNT(*) FROM $order_items WHERE order_id NOT IN (SELECT order_id FROM $orders)) AS items,
+      (SELECT COUNT(*) FROM $order_items WHERE product_id NOT IN (SELECT product_id FROM $products)) AS products,
+      (SELECT COUNT(*) FROM $order_items WHERE seller_id NOT IN (SELECT seller_id FROM $sellers)) AS sellers,
+      (SELECT COUNT(*) FROM $orders WHERE customer_id NOT IN (SELECT customer_id FROM $customers)) AS customers,
+      (SELECT COUNT(*) FROM $payments WHERE order_id NOT IN (SELECT order_id FROM $orders)) AS payments,
+      (SELECT COUNT(*) FROM $reviews WHERE order_id NOT IN (SELECT order_id FROM $orders)) AS reviews`);
+    expect(Object.values(r).map(Number)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
-  it("decodes Latin-1 characters instead of replacement characters", async () => {
-    const [r] = await q(
-      "SELECT COUNT(*) FILTER (WHERE regexp_matches(product_name, '[^\\x00-\\x7F]')) AS nonascii, COUNT(*) FILTER (WHERE product_name LIKE '%�%') AS bad FROM read_parquet($P)",
-    );
-    expect(Number(r.nonascii)).toBeGreaterThan(0);
-    expect(Number(r.bad)).toBe(0);
+  it("leaves out the customers' free-text review comments", async () => {
+    const cols = await q("DESCRIBE SELECT * FROM $reviews");
+    expect(cols.map((c) => c.column_name)).toEqual(["order_id", "review_score", "reviewed_at"]);
   });
 });

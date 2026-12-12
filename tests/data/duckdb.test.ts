@@ -9,27 +9,31 @@ describe("DuckDbDataSource", () => {
     expect(ds.dialect).toBe("duckdb");
   });
 
-  it("describes the orders table from the live data", async () => {
-    const [orders] = await ds.getSchema();
-    expect(orders.table).toBe("orders");
-    expect(orders.rowCount).toBe(9994);
-    expect(orders.columns).toHaveLength(21);
-    const region = orders.columns.find((c) => c.name === "region");
-    expect(region?.sampleValues).toEqual(["Central", "East", "South", "West"]);
-    expect(orders.columns.find((c) => c.name === "product_name")?.sampleValues).toBeUndefined();
-    expect(orders.dateRange).toEqual({ column: "order_date", min: "2014-01-03", max: "2017-12-30" });
+  it("describes all seven tables from the live data", async () => {
+    const schema = await ds.getSchema();
+    expect(schema.map((t) => t.table)).toEqual(["orders", "order_items", "products", "customers", "sellers", "payments", "reviews"]);
+    for (const t of schema) expect(t.description, t.table).toBeTruthy();
+    const orders = schema[0];
+    expect(orders.rowCount).toBe(99441);
+    expect(orders.dateRange).toEqual({ column: "purchased_at", min: "2016-09-04", max: "2018-10-17" });
+    const column = (table: string, name: string) => schema.find((t) => t.table === table)?.columns.find((c) => c.name === name);
+    expect(column("payments", "payment_type")?.sampleValues).toContain("boleto");
+    expect(column("customers", "customer_state")?.sampleValues).toHaveLength(27);
+    expect(column("products", "category")?.sampleValues).toContain("health_beauty");
+    expect(column("customers", "customer_city")?.sampleValues).toBeUndefined();
+    expect(column("orders", "order_id")?.sampleValues).toBeUndefined();
   });
 
   it("returns BigInt aggregates as plain numbers (JSON-safe)", async () => {
-    const r = await ds.runReadOnlyQuery("SELECT SUM(quantity) AS q, COUNT(*) AS n FROM orders", opts);
+    const r = await ds.runReadOnlyQuery("SELECT SUM(installments) AS q, COUNT(*) AS n FROM payments", opts);
     expect(typeof r.rows[0].q).toBe("number");
-    expect(r.rows[0].n).toBe(9994);
+    expect(r.rows[0].n).toBe(103886);
     expect(() => JSON.stringify(r)).not.toThrow();
   });
 
   it("returns dates as YYYY-MM-DD strings", async () => {
-    const r = await ds.runReadOnlyQuery("SELECT order_date FROM orders ORDER BY order_date LIMIT 1", opts);
-    expect(r.rows[0].order_date).toBe("2014-01-03");
+    const r = await ds.runReadOnlyQuery("SELECT purchased_at::DATE AS d FROM orders ORDER BY 1 LIMIT 1", opts);
+    expect(r.rows[0].d).toBe("2016-09-04");
   });
 
   it("caps rows and flags truncation", async () => {
@@ -37,12 +41,12 @@ describe("DuckDbDataSource", () => {
     expect(r.rows).toHaveLength(5);
     expect(r.rowCount).toBe(5);
     expect(r.truncated).toBe(true);
-    expect(r.columns).toContain("profit");
+    expect(r.columns).toContain("delivered_late");
     expect(r.durationMs).toBeGreaterThanOrEqual(0);
   });
 
   it("does not flag truncation for small results", async () => {
-    const r = await ds.runReadOnlyQuery("SELECT DISTINCT region FROM orders", opts);
+    const r = await ds.runReadOnlyQuery("SELECT DISTINCT payment_type FROM payments WHERE payment_value > 0", opts);
     expect(r.rowCount).toBe(4);
     expect(r.truncated).toBe(false);
   });
@@ -72,7 +76,7 @@ describe("DuckDbDataSource", () => {
     ).rejects.toThrow();
     await expect(ds.runReadOnlyQuery("SELECT 1; DELETE FROM orders", opts)).rejects.toThrow(/single SELECT/i);
     const r = await ds.runReadOnlyQuery("SELECT COUNT(*) AS n FROM orders", opts);
-    expect(r.rows[0].n).toBe(9994);
+    expect(r.rows[0].n).toBe(99441);
   });
 
   it("rejects a single non-SELECT statement", async () => {
@@ -80,22 +84,22 @@ describe("DuckDbDataSource", () => {
     await expect(ds.runReadOnlyQuery("CREATE TABLE t AS SELECT 1", opts)).rejects.toThrow(/single SELECT/i);
   });
 
-  it("names the bad column for the original CSV header names", async () => {
-    await expect(ds.runReadOnlyQuery('SELECT "Sub-Category" FROM orders', opts)).rejects.toThrow(/Sub-Category/);
+  it("names a column that does not exist", async () => {
+    await expect(ds.runReadOnlyQuery('SELECT profit FROM orders', opts)).rejects.toThrow(/profit/);
   });
 });
 
 describe("DuckDbDataSource robustness", () => {
   it("runs SQL that ends in a -- comment", async () => {
-    const r = await ds.runReadOnlyQuery("SELECT region, SUM(sales) AS s FROM orders GROUP BY 1 ORDER BY 2 DESC -- top regions", opts);
+    const r = await ds.runReadOnlyQuery("SELECT payment_type, SUM(payment_value) AS s FROM payments WHERE payment_value > 0 GROUP BY 1 ORDER BY 2 DESC -- top methods", opts);
     expect(r.rowCount).toBe(4);
   });
 
   it("caps DuckDB's memory and never spills to disk: a huge aggregate fails fast and cleanly", async () => {
-    // ~1.3 GB of text: past the 512 MB cap, and with no temp directory it can't offload.
+    // Far more text than fits: past the 512 MB cap, and with no temp directory it can't offload.
     const started = Date.now();
     await expect(
-      ds.runReadOnlyQuery("SELECT length(string_agg(a.customer_name, '')) AS n FROM orders a, orders b", opts),
+      ds.runReadOnlyQuery("SELECT length(string_agg(a.order_id, '')) AS n FROM orders a, orders b", opts),
     ).rejects.toThrow(/out of memory/i);
     expect(Date.now() - started).toBeLessThan(4000);
   });
@@ -114,13 +118,14 @@ describe("DuckDbDataSource function allowlist", () => {
   });
 
   it.each([
-    "SELECT region, ROUND(SUM(profit), 2) AS p FROM orders GROUP BY 1 ORDER BY 2 DESC",
-    "SELECT strftime(order_date, '%Y-%m') AS m, SUM(sales) FROM orders WHERE EXTRACT(year FROM order_date) = 2017 GROUP BY 1",
-    "SELECT product_name, SUM(sales) s, RANK() OVER (ORDER BY SUM(sales) DESC) r FROM orders GROUP BY 1 QUALIFY r <= 10",
-    "SELECT discount > 0 AS discounted, AVG(profit), COUNT(*), COUNT(DISTINCT order_id) FROM orders GROUP BY 1",
-    "SELECT CASE WHEN profit < 0 THEN 'loss' ELSE 'gain' END k, COUNT(*) FROM orders WHERE customer_name LIKE 'A%' GROUP BY 1",
-    "SELECT date_trunc('month', order_date) m, SUM(sales) - LAG(SUM(sales)) OVER (ORDER BY 1) AS change FROM orders GROUP BY 1",
-    "SELECT state, CAST(SUM(quantity) AS INTEGER) q, MEDIAN(sales) FROM orders GROUP BY 1 HAVING COUNT(*) > 10",
+    "SELECT p.category, ROUND(SUM(i.price), 2) AS sales FROM order_items i JOIN products p USING (product_id) GROUP BY 1 ORDER BY 2 DESC",
+    "SELECT strftime(purchased_at, '%Y-%m') AS m, COUNT(*) FROM orders WHERE EXTRACT(year FROM purchased_at) = 2017 GROUP BY 1",
+    "SELECT seller_id, SUM(price) s, RANK() OVER (ORDER BY SUM(price) DESC) r FROM order_items GROUP BY 1 QUALIFY r <= 10",
+    "WITH r AS (SELECT order_id, AVG(review_score) AS score FROM reviews GROUP BY 1) SELECT o.delivered_late, AVG(r.score), COUNT(*) FROM orders o JOIN r USING (order_id) GROUP BY 1",
+    "SELECT CASE WHEN installments > 1 THEN 'split' ELSE 'once' END k, COUNT(*) FROM payments WHERE payment_type LIKE 'credit%' GROUP BY 1",
+    "SELECT date_trunc('month', purchased_at) m, COUNT(*) - LAG(COUNT(*)) OVER (ORDER BY date_trunc('month', purchased_at)) AS change FROM orders GROUP BY 1",
+    "SELECT customer_state, COUNT(DISTINCT customer_unique_id) n FROM customers GROUP BY 1 HAVING COUNT(*) > 10",
+    "SELECT MEDIAN(delivery_days), date_diff('day', MIN(purchased_at), MAX(delivered_at)) FROM orders",
   ])("allows typical analysis: %s", async (sql) => {
     const r = await ds.runReadOnlyQuery(sql, opts);
     expect(r.rowCount).toBeGreaterThan(0);
@@ -131,7 +136,7 @@ describe("DuckDbDataSource temp files", () => {
   it("never creates a temp directory, even when a query runs out of memory", async () => {
     const { existsSync } = await import("node:fs");
     await expect(
-      ds.runReadOnlyQuery("SELECT length(string_agg(a.customer_name, '')) AS n FROM orders a, orders b", opts),
+      ds.runReadOnlyQuery("SELECT length(string_agg(a.order_id, '')) AS n FROM orders a, orders b", opts),
     ).rejects.toThrow(/out of memory/i);
     expect(existsSync(".tmp")).toBe(false);
   });

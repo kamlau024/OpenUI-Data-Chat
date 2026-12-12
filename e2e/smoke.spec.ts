@@ -7,16 +7,16 @@ test("a starter question becomes a chart with its SQL in the inspect panel", asy
   await expect(page).toHaveTitle(/^OpenUIDataChat/);
 
   // The dataset label credits its source on Kaggle.
-  await expect(page.getByRole("link", { name: /Superstore · 9,994 order lines/ })).toHaveAttribute("href", "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final");
+  await expect(page.getByRole("link", { name: /Olist · 99,441 orders/ })).toHaveAttribute("href", "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce");
 
   // Empty state: four starter chips, and the dataset described in the side panel.
-  for (const label of ["Profit by region", "Top 10 products by sales", "Monthly sales in 2017", "Do discounts hurt profit?"]) {
+  for (const label of ["Monthly sales trend", "Top 10 categories", "Do late deliveries hurt reviews?", "How do customers pay?"]) {
     await expect(page.getByRole("button", { name: label })).toBeVisible();
   }
   const inspect = page.locator("aside").filter({ hasText: /The dataset|How this was answered/i });
-  await expect(inspect).toContainText("order_date");
+  await expect(inspect).toContainText("purchased_at");
 
-  await page.getByRole("button", { name: "Profit by region" }).click();
+  await page.getByRole("button", { name: "Top 10 categories" }).click();
 
   // An OpenUI chart (or a table) renders in the conversation within 60s.
   await expect(page.locator('main [class*="openui-"][class*="chart"], main table').first()).toBeVisible({ timeout: 60_000 });
