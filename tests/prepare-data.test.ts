@@ -17,7 +17,7 @@ describe("data/orders.parquet", () => {
     expect(existsSync(PARQUET), "run `pnpm prepare:data` first").toBe(true);
   });
 
-  it("has all 9,994 orders", async () => {
+  it("has all 9,994 order lines", async () => {
     const [r] = await q("SELECT COUNT(*) AS n FROM read_parquet($P)");
     expect(Number(r.n)).toBe(9994);
   });

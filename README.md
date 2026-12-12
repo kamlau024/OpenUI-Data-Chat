@@ -1,16 +1,52 @@
-# DataChat: chat with four years of store sales
+# AI Data Chat: an experiment using OpenUI
 
-Ask plain-English questions about the [**Superstore** sales dataset](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final) (9,994 orders, 2014–2017) and get answers back as charts, tables and cards, along with the SQL that produced every number.
+Most AI chats answer in text, even when a chart would say it better. This project is an experiment with a different approach: what if the model could answer with the interface itself?
+
+You ask a question about four years of store sales. The model queries the data, then replies with charts, tables and cards that build up on screen as it writes.
 
 **Live demo:** https://ai-data-chat-beta.vercel.app
 
-![DataChat answering a two-part question, with the SQL and raw results in the side panel](docs/screenshot.png)
+![AI Data Chat answering a two-part question with a chart and a table, with the SQL and raw results in the side panel](docs/screenshot.png)
+
+### What OpenUI provides
+
+[OpenUI](https://github.com/thesysdev/openui) is an open-source framework for generative UI, where the model decides which components to show instead of a developer wiring up a screen for every possible answer. This project uses four parts of it:
+
+- **A language for interfaces.** The model writes OpenUI Lang, a compact format made for streaming. OpenUI's own benchmarks put it at about half the tokens of comparable JSON formats.
+- **A component library.** The model builds each answer from ready-made components, such as charts, tables, cards and text, so answers look like part of the app.
+- **A prompt generator.** The instructions that teach the model the language are generated from that component library, so the two stay in sync.
+- **A streaming renderer and chat state.** React components draw the answer while it is still arriving, and headless hooks manage messages and threads.
+
+Here is a real answer to "What's total profit by region?", exactly as the model wrote it apart from the rounded numbers:
+
+```text
+root = Col([title, intro, chart, note])
+title = Title("Total profit by region", "xl")
+intro = Text("The West generated the most profit, followed by the East.")
+chart = Chart("bar", data, "region", ["total_profit"], null, false, 260)
+note = Caption("West: $108,418; East: $91,523; South: $46,749; Central: $39,706")
+data = [
+  {region: "West", total_profit: 108418.45},
+  {region: "East", total_profit: 91522.78},
+  {region: "South", total_profit: 46749.43},
+  {region: "Central", total_profit: 39706.36}
+]
+```
+
+The layout comes first and the details fill in line by line, which is why the page takes shape before the answer is finished.
 
 ![Clicking a starter question streams in a chart](docs/demo.gif)
 
+### Why a chat
+
+Chat is a good test for generative UI because nobody knows the next question in advance. A dashboard is designed around questions someone predicted. In a chat, one question needs a bar chart, the next a ranked table and the next a single sentence, so the model has to choose the right form each time. Follow-ups raise the bar further: "now just the West" only works if the conversation carries its context along.
+
+### Why store sales
+
+The experiment needed data that is easy to understand and rich enough to be worth charting. The [Superstore dataset](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final) from Kaggle has 9,994 order lines from 2014 to 2017, with dates, regions, products, discounts and profit. That supports trends, rankings, comparisons and "why" questions, and everyone already knows how a store works. It's also too big to paste into a prompt, so the model has to query it, as it would with real business data.
+
 ## What it shows
 
-- **Generative UI with [OpenUI](https://github.com/thesysdev/openui).** The model writes its answer in OpenUI Lang, and the browser renders it progressively as real components (bar and line charts, tables, stat cards) while it streams.
 - **The model never sees the whole dataset.** It sees the table's schema and gets one tool, `run_query`, which runs read-only SQL against an embedded DuckDB. Only the query results (at most 200 rows) go back to the model.
 - **Suggested follow-ups.** After each answer, three next questions appear as pills above the input. They come from a separate small model call (`/api/suggest`) that sees the question and the first rows of the result, so it suggests drill-downs instead of repeating the answer.
 - **Every answer can be checked.** The "How this was answered" panel shows each query's SQL, row count, timing and raw result rows.

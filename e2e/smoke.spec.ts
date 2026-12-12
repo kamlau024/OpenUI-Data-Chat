@@ -6,7 +6,7 @@ test("a starter question becomes a chart with its SQL in the inspect panel", asy
   await page.goto("/");
 
   // The dataset label credits its source on Kaggle.
-  await expect(page.getByRole("link", { name: /Superstore · 9,994 orders/ })).toHaveAttribute("href", "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final");
+  await expect(page.getByRole("link", { name: /Superstore · 9,994 order lines/ })).toHaveAttribute("href", "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final");
 
   // Empty state: four starter chips, and the dataset described in the side panel.
   for (const label of ["Profit by region", "Top 10 products by sales", "Monthly sales in 2017", "Do discounts hurt profit?"]) {
