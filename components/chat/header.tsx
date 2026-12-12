@@ -1,4 +1,5 @@
 import { PanelLeft, PanelRight } from "lucide-react";
+import { Logo } from "./logo";
 
 function GithubMark({ className }: { className?: string }) {
   return (
@@ -9,6 +10,7 @@ function GithubMark({ className }: { className?: string }) {
 }
 
 export const REPO_URL = "https://github.com/kamlau024/AI-Data-Chat";
+export const DATASET_URL = "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final";
 
 export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?: () => void; onToggleInspect?: () => void }) {
   return (
@@ -17,11 +19,13 @@ export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?:
         <button aria-label="Show chats" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 md:hidden dark:hover:bg-zinc-800" onClick={onToggleSidebar} type="button">
           <PanelLeft className="size-4" />
         </button>
-        <span aria-hidden className="size-[22px] rounded-[7px] bg-[conic-gradient(from_200deg,#38bdf8,#6366f1,#d946ef,#38bdf8)]" />
+        <Logo className="size-6" />
         <span className="font-semibold text-[14px] tracking-tight">DataChat</span>
       </div>
       <div className="flex items-center gap-3 text-[12px] text-zinc-500">
-        <span className="hidden sm:inline">Superstore · 9,994 orders · 2014–2017</span>
+        <a className="hidden underline-offset-4 hover:text-zinc-900 hover:underline sm:inline dark:hover:text-zinc-100" href={DATASET_URL} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">
+          Superstore · 9,994 orders · 2014–2017
+        </a>
         <a className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-zinc-600 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" href={REPO_URL} rel="noreferrer" target="_blank">
           <GithubMark className="size-3.5" /> GitHub
         </a>

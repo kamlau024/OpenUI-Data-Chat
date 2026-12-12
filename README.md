@@ -1,6 +1,6 @@
 # DataChat: chat with four years of store sales
 
-Ask plain-English questions about the **Superstore** sales dataset (9,994 orders, 2014–2017) and get answers back as charts, tables and cards, along with the SQL that produced every number.
+Ask plain-English questions about the [**Superstore** sales dataset](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final) (9,994 orders, 2014–2017) and get answers back as charts, tables and cards, along with the SQL that produced every number.
 
 **Live demo:** https://ai-data-chat-beta.vercel.app
 
@@ -112,8 +112,10 @@ The prompt already names the SQL dialect from `dataSource.dialect`.
 
 ## Data
 
-`data/Sample - Superstore.csv` is the Superstore sample dataset that Tableau distributes for learning. It's converted once to `data/orders.parquet` with snake_case columns and real dates.
+The data is the [Superstore Dataset](https://www.kaggle.com/datasets/vivek468/superstore-dataset-final) published on Kaggle by [vivek468](https://www.kaggle.com/vivek468), based on the Superstore sample that Tableau distributes for learning. Thanks to them for making it available.
+
+The file is in this repo as `data/Sample - Superstore.csv`. It's converted once to `data/orders.parquet` with snake_case columns and real dates.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT for the code. See [LICENSE](LICENSE). The dataset belongs to its owners and isn't covered by it; check its Kaggle page for terms.
