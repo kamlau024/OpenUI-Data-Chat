@@ -100,7 +100,7 @@ An open demo that runs model-written SQL needs several layers of protection:
 - **DuckDB checks the statement itself.** The query is parsed and must be exactly one `SELECT` statement. It runs wrapped in `LIMIT 201` with a 5-second timeout.
 - **DuckDB is locked down.** The tables load from Parquet into memory with a 512 MB memory cap, 2 threads and no spilling to disk. Then `enable_external_access=false` and `lock_configuration=true` stop any query from reading files or URLs or changing settings.
 - **Input limits.** Questions are capped at 1,000 characters, and the history is checked, trimmed to 20 messages and kept under a size cap.
-- **Cost limits.** Each IP gets 20 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (60 an hour per IP, 1,500 a day) and are cached in the browser per answer. Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
+- **Cost limits.** Each IP gets 100 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (120 an hour per IP, 1,500 a day) and are cached in the browser per answer. Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
 
 ## Running locally
 

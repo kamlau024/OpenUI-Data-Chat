@@ -157,7 +157,7 @@ Why not the plain OpenAI SDK `runTools()` stream used by the analytics cookbook:
 
 ## 8. Abuse and cost protection (owner chose: rate limit + spending cap)
 
-- **Per visitor:** 20 questions per rolling hour, keyed by IP, using `@upstash/ratelimit` on Upstash Redis (free tier, added through Vercel Marketplace).
+- **Per visitor:** 100 questions per rolling hour, keyed by IP, using `@upstash/ratelimit` on Upstash Redis (free tier, added through Vercel Marketplace).
 - **Global backstop (builder's call):** 500 questions per day across all visitors, so a distributed burst can't use up the month's budget.
 - When a limit is hit, return HTTP 429 with a friendly message the UI shows inline ("You've hit the demo limit; try again in N minutes").
 - **Input limits:** each message ≤ 1,000 chars, the last 20 messages sent to the model, max output tokens capped.
@@ -199,7 +199,7 @@ Why not the plain OpenAI SDK `runTools()` stream used by the analytics cookbook:
 
 - Vercel AI SDK as the LLM layer (§7).
 - Parquet snapshot committed to the repo (§5.2).
-- Specific limits: 20/hour per IP, 500/day global, 200 rows, 5 s, 5 tool steps (§5.3, §8).
+- Specific limits: 100/hour per IP (raised from 20 on 2026-12-12), 500/day global, 200 rows, 5 s, 5 tool steps (§5.3, §8).
 - Threads saved in localStorage (§6).
 - 👍 / 👎 visual only (§6).
 - MIT license for the repo (§10).

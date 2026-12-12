@@ -11,13 +11,13 @@ export const config = {
   MAX_MESSAGE_CHARS: 1000,
   MAX_HISTORY_MESSAGES: 20,
   HISTORY_TOOL_ROWS: 20,
-  RATE_PER_IP_PER_HOUR: 20,
+  RATE_PER_IP_PER_HOUR: 100,
   RATE_GLOBAL_PER_DAY: 500,
   /** Follow-up suggestions: one small model call per answer, limited separately. */
   SUGGEST_COUNT: 3,
   SUGGEST_MAX_CHARS: 80,
   SUGGEST_MAX_OUTPUT_TOKENS: 300,
-  SUGGEST_PER_IP_PER_HOUR: 60,
+  SUGGEST_PER_IP_PER_HOUR: 120,
   SUGGEST_GLOBAL_PER_DAY: 1500,
   MAX_OUTPUT_TOKENS: 2000,
   /** DuckDB's own caps, so one query can't take the whole function's memory or CPU. */

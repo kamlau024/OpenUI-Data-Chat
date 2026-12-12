@@ -14,7 +14,9 @@ describe("config", () => {
     expect(config.MAX_MESSAGE_CHARS).toBe(1000);
     expect(config.MAX_HISTORY_MESSAGES).toBe(20);
     expect(config.HISTORY_TOOL_ROWS).toBe(20);
-    expect(config.RATE_PER_IP_PER_HOUR).toBe(20);
+    expect(config.RATE_PER_IP_PER_HOUR).toBe(100);
+    // Every answer asks for suggestions once, so this must not run out first.
+    expect(config.SUGGEST_PER_IP_PER_HOUR).toBeGreaterThan(config.RATE_PER_IP_PER_HOUR);
     expect(config.RATE_GLOBAL_PER_DAY).toBe(500);
   });
 
