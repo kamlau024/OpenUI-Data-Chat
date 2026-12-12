@@ -4,6 +4,7 @@ test.skip(!process.env.OPENAI_API_KEY, "needs OPENAI_API_KEY (in .env.local) to 
 
 test("a starter question becomes a chart with its SQL in the inspect panel", async ({ page }) => {
   await page.goto("/");
+  await expect(page).toHaveTitle(/^OpenUIDataChat/);
 
   // The dataset label credits its source on Kaggle.
   await expect(page.getByRole("link", { name: /Superstore · 9,994 order lines/ })).toHaveAttribute("href", "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final");

@@ -20,14 +20,14 @@ export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?:
           <PanelLeft className="size-4" />
         </button>
         <Logo className="size-6" />
-        <span className="font-semibold text-[14px] tracking-tight">DataChat</span>
+        <span className="font-semibold text-[14px] tracking-tight">OpenUIDataChat</span>
       </div>
       <div className="flex items-center gap-3 text-[12px] text-zinc-500">
         <a className="hidden underline-offset-4 hover:text-zinc-900 hover:underline sm:inline dark:hover:text-zinc-100" href={DATASET_URL} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">
           Superstore · 9,994 order lines · 2014–2017
         </a>
         <a className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-zinc-600 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" href={REPO_URL} rel="noreferrer" target="_blank">
-          <GithubMark className="size-3.5" /> GitHub
+          <GithubMark className="size-3.5" /> <span className="max-[359px]:sr-only">GitHub</span>
         </a>
         <button aria-label="Show how answers were made" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800" onClick={onToggleInspect} type="button">
           <PanelRight className="size-4" />

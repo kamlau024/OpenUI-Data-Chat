@@ -37,7 +37,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   /** The message's text. For AI SDK messages, join the text parts. */
   text: string;
-  /** DataChat: what Copy puts on the clipboard, when it differs from `text`. */
+  /** OpenUIDataChat: what Copy puts on the clipboard, when it differs from `text`. */
   copyText?: string;
 }
 
@@ -61,17 +61,17 @@ export interface AIChatProps {
   onFeedback?: (id: string, value: Feedback) => void;
   placeholder?: string;
   className?: string;
-  /** DataChat: render a reply's body yourself (e.g. OpenUI components). */
+  /** OpenUIDataChat: render a reply's body yourself (e.g. OpenUI components). */
   renderReply?: (message: ChatMessage, streaming: boolean) => ReactNode;
-  /** DataChat: the reply currently selected, drawn with an accent bar. */
+  /** OpenUIDataChat: the reply currently selected, drawn with an accent bar. */
   selectedId?: string | null;
-  /** DataChat: called with a reply's id when it is clicked. */
+  /** OpenUIDataChat: called with a reply's id when it is clicked. */
   onSelect?: (id: string) => void;
-  /** DataChat: shown in place of "Something went wrong." */
+  /** OpenUIDataChat: shown in place of "Something went wrong." */
   errorText?: string | null;
-  /** DataChat: label beside the thinking orb. */
+  /** OpenUIDataChat: label beside the thinking orb. */
   thinkingLabel?: string;
-  /** DataChat: shown just above the composer (e.g. suggested follow-ups). */
+  /** OpenUIDataChat: shown just above the composer (e.g. suggested follow-ups). */
   aboveComposer?: ReactNode;
 }
 

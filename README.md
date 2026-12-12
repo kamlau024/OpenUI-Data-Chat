@@ -1,4 +1,4 @@
-# AI Data Chat: an experiment using OpenUI
+# OpenUI Data Chat: an experiment to replace dashboards
 
 Most AI chats answer in text, even when a chart would say it better. This project is an experiment with a different approach: what if the model could answer with the interface itself?
 
@@ -6,7 +6,7 @@ You ask a question about four years of store sales. The model queries the data, 
 
 **Live demo:** https://openui-data-chat.vercel.app
 
-![AI Data Chat answering a two-part question with a chart and a table, with the SQL and raw results in the side panel](docs/screenshot.png)
+![OpenUIDataChat answering a two-part question with a chart and a table, with the SQL and raw results in the side panel](docs/screenshot.png)
 
 ### What OpenUI provides
 

@@ -6,7 +6,7 @@ const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "DataChat — chat with four years of store sales",
+  title: "OpenUIDataChat — chat with four years of store sales",
   description:
     "Ask plain-English questions about the Superstore sales dataset and get charts and tables back, with the SQL behind every answer. Built with Next.js, OpenUI and DuckDB.",
 };

@@ -1,12 +1,12 @@
 ---
-title: DataChat — design
+title: OpenUIDataChat — design
 status: approved
 date: 2026-12-10
 claude_sessions:
   - "2026-12-10 · CSV data chat app with OpenUI · claude://claude.ai/epitaxy/local_b5e116d0-6f63-4bae-b74e-e1508ee75dc7"
 ---
 
-# DataChat — design
+# OpenUIDataChat — design
 
 A Next.js chat app where you ask plain-English questions about the Superstore sales CSV and get answers back as streamed charts, tables and short explanations, rendered by OpenUI. Each answer shows the SQL that produced it.
 
@@ -18,7 +18,7 @@ A Next.js chat app where you ask plain-English questions about the Superstore sa
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- Ask questions about `data/Sample - Superstore.csv` (9,994 orders, 2014–2017, 21 columns) and get correct, number-backed answers.
+- Ask questions about `data/Sample - Superstore.csv` (9,994 order lines, 2014–2017, 21 columns) and get correct, number-backed answers.
 - Answers render as OpenUI components (bar, line or pie charts, tables, KPI cards, text), streamed progressively.
 - Every answer can be inspected: the SQL, row count, query time and raw result rows.
 - The 10,000 rows never go into the LLM context. The LLM sees only the schema, a few reference values, and small query results.
@@ -135,7 +135,7 @@ interface DataSource {
 
 Three columns, as in the approved mockup (`.superpowers/brainstorm/*/content/styled-v3.html`):
 
-- **Header:** DataChat logo, "Superstore · 9,994 orders · 2014–2017", GitHub link.
+- **Header:** OpenUIDataChat logo, "Superstore · 9,994 order lines · 2014–2017", GitHub link.
 - **Left sidebar:** "+ New chat" and a list of recent chats. Threads are stored in the visitor's **localStorage**: no accounts, nothing stored server-side.
 - **Center conversation (Kokonut free components):**
   - **AI Chat:** user bubbles, bubble-less assistant text, Copy / 👍 / 👎 / Retry, a composer whose send button becomes Stop, and the "new reply" scroll pill.
