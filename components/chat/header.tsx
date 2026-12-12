@@ -9,7 +9,7 @@ function GithubMark({ className }: { className?: string }) {
   );
 }
 
-export const REPO_URL = "https://github.com/kamlau024/AI-Data-Chat";
+export const REPO_URL = "https://github.com/kamlau024/openui-data-chat";
 export const DATASET_URL = "https://www.kaggle.com/datasets/vivek468/superstore-dataset-final";
 
 export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?: () => void; onToggleInspect?: () => void }) {

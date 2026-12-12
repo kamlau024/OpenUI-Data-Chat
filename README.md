@@ -4,7 +4,7 @@ Most AI chats answer in text, even when a chart would say it better. This projec
 
 You ask a question about four years of store sales. The model queries the data, then replies with charts, tables and cards that build up on screen as it writes.
 
-**Live demo:** https://ai-data-chat-beta.vercel.app
+**Live demo:** https://openui-data-chat.vercel.app
 
 ![AI Data Chat answering a two-part question with a chart and a table, with the SQL and raw results in the side panel](docs/screenshot.png)
 
