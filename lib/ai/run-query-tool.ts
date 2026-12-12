@@ -24,7 +24,7 @@ export async function executeRunQuery(ds: DataSource, { sql }: RunQueryInput): P
 
 export const runQueryTool = tool({
   description:
-    "Run one read-only SQL SELECT against the orders table and get the result rows (max 200). Aggregate in SQL.",
+    "Run one read-only SQL SELECT against the dataset's tables and get the result rows (max 200). Aggregate in SQL.",
   inputSchema: z.object({
     sql: z.string().describe("A single SELECT or WITH … SELECT statement"),
     purpose: z.string().describe("One short phrase saying what this query finds, shown to the user"),

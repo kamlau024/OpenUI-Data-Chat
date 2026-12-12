@@ -19,7 +19,7 @@ function toCall(q: QueryActivity): ToolCallItem {
   return {
     id: q.id,
     tool: "run_query",
-    running: "Querying the orders table",
+    running: "Querying the data",
     done: "Ran run_query",
     detail: q.purpose || undefined,
     state: failed ? "output-error" : STATE[q.status],
@@ -36,7 +36,7 @@ export function AnswerBody({ content, queries, streaming }: { content: string; q
       {content ? (
         <Renderer isStreaming={streaming} library={library} response={content} />
       ) : streaming ? (
-        <AITextLoading className="justify-start font-medium text-[14px] text-zinc-500 dark:text-zinc-400" interval={1800} texts={["Querying the orders table…", "Crunching the numbers…", "Picking a chart…"]} />
+        <AITextLoading className="justify-start font-medium text-[14px] text-zinc-500 dark:text-zinc-400" interval={1800} texts={["Querying the data…", "Crunching the numbers…", "Picking a chart…"]} />
       ) : null}
     </div>
   );

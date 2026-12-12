@@ -63,7 +63,7 @@ export function ThreadView({ suggestionCache }: { suggestionCache: SuggestionCac
       renderReply={(m, streaming) => <AnswerBody content={m.text} queries={byId.get(m.id)?.queries ?? []} streaming={streaming} />}
       selectedId={selectedId ?? latestAnswer}
       status={chatStatus({ isRunning, messages, hasError: Boolean(threadError) })}
-      thinkingLabel="Querying the orders table…"
+      thinkingLabel="Querying the data…"
     />
   );
 }

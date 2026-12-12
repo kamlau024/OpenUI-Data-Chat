@@ -66,7 +66,7 @@ export function findForbiddenReason(cleanSql: string): string | null {
   const keyword = cleanSql.match(FORBIDDEN_KEYWORDS)?.[1];
   if (keyword) return `The keyword ${keyword.toUpperCase()} is not allowed; queries are read-only`;
   const fn = cleanSql.match(FILE_FUNCTIONS)?.[1];
-  if (fn) return `The function ${fn} is not allowed; query the orders table instead`;
+  if (fn) return `The function ${fn} is not allowed; query the listed tables instead`;
   const builder = cleanSql.match(STRING_BUILDERS)?.[1];
   if (builder) return `The function ${builder} is not allowed`;
   return null;
