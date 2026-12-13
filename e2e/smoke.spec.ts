@@ -6,6 +6,8 @@ test("a starter question becomes a chart with its SQL in the inspect panel", asy
   await page.goto("/");
   await expect(page).toHaveTitle(/^OpenUIDataChat/);
 
+  await expect(page.getByText(/^v1\.0\.0(\.\d+)?$/)).toBeVisible();
+
   // The dataset label credits its source on Kaggle.
   await expect(page.getByRole("link", { name: /Olist · 99,441 orders/ })).toHaveAttribute("href", "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce");
 
