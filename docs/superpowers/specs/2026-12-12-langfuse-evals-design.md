@@ -1,6 +1,6 @@
 ---
 title: OpenUIDataChat — offline and online evals with Langfuse
-status: draft
+status: approved
 date: 2026-12-12
 claude_sessions:
   - "2026-12-12 · AI Data Chat · claude://claude.ai/epitaxy/local_b5e116d0-6f63-4bae-b74e-e1508ee75dc7"
