@@ -16,7 +16,9 @@ describe("buildSystemPrompt", async () => {
 
   it("warns about the traps in this data", () => {
     expect(prompt).toContain("customer_unique_id");
-    expect(prompt).toMatch(/Aggregate each to one row per order_id/);
+    expect(prompt).toMatch(/aggregate each to one row per order_id/);
+    expect(prompt).toContain("never join them for a total");
+    expect(prompt).toContain("never pick one method per order");
     expect(prompt).toContain("Brazilian reais");
     expect(prompt).not.toMatch(/superstore|US dollars/i);
   });
