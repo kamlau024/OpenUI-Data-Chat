@@ -12,7 +12,7 @@ describe("buildRecord", () => {
     const r = buildRecord({ ...base, questions: ["a", "b", "c", "d", "e"] });
     expect(r.input).toEqual({ question: "e", earlierQuestions: ["b", "c", "d"] });
     expect(r.output).toBe("fine");
-    expect(r.metadata).toEqual({ outcome: "completed", queries: [] });
+    expect(r.metadata).toEqual({ outcome: "completed", cutOff: false, queries: [] });
   });
 
   it("cuts long results to 50 rows and says so", () => {
@@ -30,6 +30,11 @@ describe("buildRecord", () => {
   it("keeps a failed query's SQL and error", () => {
     const r = buildRecord({ ...base, questions: ["q"], outputs: [{ sql: "SELECT x", error: "no column x" }] });
     expect(r.metadata.queries).toEqual([{ sql: "SELECT x", error: "no column x" }]);
+  });
+
+  it("masks a phone number returned as a number, and leaves other numbers", () => {
+    const r = buildRecord({ ...base, questions: ["call 4155552671"], outputs: [ok([{ n: 4155552671, total: 13591643.7 }])] });
+    expect(r.metadata.queries[0]).toMatchObject({ rows: [{ n: "[phone]", total: 13591643.7 }] });
   });
 
   it("leaves no copy of contact details from any question", () => {

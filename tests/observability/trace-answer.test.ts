@@ -143,6 +143,25 @@ describe("startAnswerTrace", () => {
     }
   });
 
+  it("keeps the model provider's error text out of the record", async () => {
+    turnOn();
+    const { startAnswerTrace, flushLangfuse } = await load();
+    const trace = startAnswerTrace(["q"])!;
+    const model = new MockLanguageModelV3({
+      doStream: async () => {
+        throw new Error("Invalid prompt: SECRET-QUESTION");
+      },
+    });
+    const result = trace.run(() => streamText({ model, prompt: "q", maxRetries: 0, onError: () => {}, experimental_telemetry: trace.telemetry }));
+    await result.consumeStream({ onError: () => {} });
+    trace.finish({ answer: "", outputs: [], outcome: "failed" });
+    await flushLangfuse();
+    const spans = exporter.getFinishedSpans();
+    expect(spans.length).toBeGreaterThan(1);
+    expect(JSON.stringify(spans.map((s) => [s.attributes, s.events, s.status]))).not.toMatch(/SECRET/);
+    expect(spans.some((s) => s.status.code === 2)).toBe(true); // still marked as an error
+  });
+
   it("returns null instead of throwing when tracing can't start, and never rejects a flush", async () => {
     turnOn();
     vi.doMock("@langfuse/tracing", () => ({

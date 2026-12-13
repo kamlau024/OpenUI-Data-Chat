@@ -6,6 +6,11 @@ const user = (text: string, id = "u"): UIMessage => ({ id, role: "user", parts: 
 const assistant = (parts: unknown[], id = "a"): UIMessage => ({ id, role: "assistant", parts } as UIMessage);
 
 describe("validateHistory", () => {
+  it("counts a question's length across all its parts", () => {
+    const parts = Array.from({ length: 100 }, () => ({ type: "text" as const, text: "a".repeat(900) }));
+    expect(validateShapes([{ id: "u", role: "user", parts }, user("hi")])).toMatch(/too long/);
+  });
+
   it("accepts a normal conversation", () => {
     const msgs = [
       user("profit by region?"),

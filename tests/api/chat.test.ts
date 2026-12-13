@@ -117,8 +117,8 @@ describe("POST /api/chat recording", () => {
   const later: (() => Promise<void>)[] = [];
   const row = { sql: "SELECT 1", columns: ["n"], rows: [{ n: 1 }], rowCount: 1, truncated: false, durationMs: 1 };
   const steps = [
-    { text: "", toolResults: [{ output: row }] },
-    { text: "the answer", toolResults: [] },
+    { text: "", content: [{ type: "tool-error", input: { sql: "SELEC" }, error: new Error("bad call") }, { type: "tool-result", output: row }] },
+    { text: "the answer", content: [{ type: "text", text: "the answer" }] },
   ];
 
   beforeEach(() => {
@@ -169,16 +169,36 @@ describe("POST /api/chat recording", () => {
 
   it("records the final text and the query results when the answer finishes", async () => {
     const { opts } = await ask();
-    opts.onFinish({ steps });
-    expect(finish).toHaveBeenCalledWith({ answer: "the answer", outputs: [row], outcome: "completed" });
+    opts.onFinish({ steps, finishReason: "stop" });
+    const outputs = [{ sql: "SELEC", error: "The model called the tool with invalid input" }, row];
+    expect(finish).toHaveBeenCalledWith({ answer: "the answer", outputs, outcome: "completed", cutOff: false });
+    opts.onFinish({ steps, finishReason: "length" });
+    expect(finish.mock.calls[1][0].cutOff).toBe(true);
+  });
+
+  it("keeps the text written before a stop", async () => {
+    const { opts } = await ask();
+    opts.onStepFinish(steps[0]);
+    opts.onChunk({ chunk: { type: "text-delta", text: "half an " } });
+    opts.onChunk({ chunk: { type: "text-delta", text: "answer" } });
+    opts.onAbort({ steps: steps.slice(0, 1) });
+    expect(finish.mock.calls[0][0].answer).toBe("half an answer");
+  });
+
+  it("only passes on questions the model will see, however many are sent", async () => {
+    await ask(Array.from({ length: 60 }, (_, i) => userMsg(`q${i}`)));
+    const [questions] = startAnswerTrace.mock.calls[0];
+    expect(questions).toHaveLength(20);
+    expect(questions.at(-1)).toBe("q59");
   });
 
   it("records stopped and failed answers as such", async () => {
     const { opts } = await ask();
+    opts.onStepFinish(steps[0]);
     opts.onAbort({ steps: steps.slice(0, 1) });
     opts.onError({ error: new Error("x") });
     expect(finish.mock.calls.map(([a]) => a.outcome)).toEqual(["stopped", "failed"]);
-    expect(finish.mock.calls[0][0].outputs).toEqual([row]);
+    expect(finish.mock.calls[0][0].outputs).toHaveLength(2);
   });
 
   it("closes an answer that never reported an end, then sends everything", async () => {

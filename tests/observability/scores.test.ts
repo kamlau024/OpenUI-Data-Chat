@@ -6,10 +6,10 @@ const GOOD = 'root = Col([a])\na = Text("hi")';
 const worked: RecordedQuery = { sql: "SELECT 1", rowCount: 1, rows: [{ n: 1 }], rowsCut: false };
 const broke: RecordedQuery = { sql: "SELECT x", error: "no column x" };
 
-const record = (output: string, queries: RecordedQuery[] = [], outcome: Outcome = "completed"): AnswerRecord => ({
+const record = (output: string, queries: RecordedQuery[] = [], outcome: Outcome = "completed", cutOff = false): AnswerRecord => ({
   input: { question: "q", earlierQuestions: [] },
   output,
-  metadata: { outcome, queries },
+  metadata: { outcome, cutOff, queries },
 });
 const values = (r: AnswerRecord) => Object.fromEntries(autoScores(r).map((s) => [s.name, s.value]));
 
@@ -47,6 +47,18 @@ describe("autoScores", () => {
 
   it("fails answered when the answer is empty, and doesn't score renders", () => {
     expect(values(record("  ", [worked]))).toEqual({ answered: 0, query_ok: 1 });
+  });
+
+  it("fails an answer that ran out of room", () => {
+    const cut = autoScores(record(GOOD, [], "completed", true));
+    expect(cut.find((s) => s.name === "answered")).toMatchObject({ value: 0, comment: expect.stringMatching(/length limit/) });
+    expect(values(record('root = Col([x])\nx = Chart("bar", [{"c":"a","s":1},{"c":"b"')).renders).toBe(0);
+  });
+
+  it("checks what the browser drew, not the masked copy", () => {
+    const masked = record('root = Col([x])\nx = Chart("bar", [{"c":"a","s":[phone]}], "c", ["s"])');
+    const shown = 'root = Col([x])\nx = Chart("bar", [{"c":"a","s":4155552671}], "c", ["s"])';
+    expect(autoScores(masked, shown).find((s) => s.name === "renders")?.value).toBe(1);
   });
 
   it("doesn't score a stopped answer, and only marks a broken one unanswered", () => {

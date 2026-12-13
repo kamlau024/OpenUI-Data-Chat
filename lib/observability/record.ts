@@ -14,7 +14,7 @@ export type RecordedQuery =
 export type AnswerRecord = {
   input: { question: string; earlierQuestions: string[] };
   output: string;
-  metadata: { outcome: Outcome; queries: RecordedQuery[] };
+  metadata: { outcome: Outcome; /** Ran out of room before it finished. */ cutOff: boolean; queries: RecordedQuery[] };
 };
 
 export function buildRecord(args: {
@@ -22,12 +22,14 @@ export function buildRecord(args: {
   answer: string;
   outputs: RunQueryOutput[];
   outcome: Outcome;
+  cutOff?: boolean;
 }): AnswerRecord {
-  const { question, echo } = createMasker(args.questions);
+  const { question, echo, echoNumber } = createMasker(args.questions);
   const asked = args.questions.map(question);
 
+  const maskCell = (v: JsonCell) => (typeof v === "string" ? echo(v) : typeof v === "number" ? echoNumber(v) : v);
   const maskRow = (row: Record<string, JsonCell>) =>
-    Object.fromEntries(Object.entries(row).map(([k, v]) => [echo(k), typeof v === "string" ? echo(v) : v]));
+    Object.fromEntries(Object.entries(row).map(([k, v]) => [echo(k), maskCell(v)]));
 
   const queries = args.outputs.map((o): RecordedQuery => {
     if ("error" in o) return { sql: echo(o.sql), error: echo(o.error) };
@@ -42,6 +44,6 @@ export function buildRecord(args: {
   return {
     input: { question: asked.at(-1) ?? "", earlierQuestions: asked.slice(0, -1).slice(-config.RECORD_EARLIER_QUESTIONS) },
     output: echo(args.answer),
-    metadata: { outcome: args.outcome, queries },
+    metadata: { outcome: args.outcome, cutOff: args.cutOff ?? false, queries },
   };
 }

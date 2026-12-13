@@ -27,12 +27,20 @@ function textOf(m: UIMessage): string {
   return m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 }
 
-type Step = { text: string; toolResults: { output: unknown }[] };
+type Step = { text: string; content: { type: string; input?: unknown; output?: unknown }[] };
 
-/** What the visitor saw: the last step that wrote text, and every query result. */
-const summarize = (steps: Step[]) => ({
-  answer: steps.findLast((s) => s.text.trim())?.text ?? "",
-  outputs: steps.flatMap((s) => s.toolResults.map((r) => r.output as RunQueryOutput)),
+const queryOutputs = (step: Step): RunQueryOutput[] =>
+  step.content.flatMap((part) => {
+    if (part.type === "tool-result") return [part.output as RunQueryOutput];
+    if (part.type !== "tool-error") return [];
+    const sql = (part.input as { sql?: unknown } | undefined)?.sql;
+    return [{ sql: typeof sql === "string" ? sql : "", error: "The model called the tool with invalid input" }];
+  });
+
+/** What the visitor saw: text still being written, else the last step that wrote some, plus every query result. */
+const summarize = (steps: Step[], partial = "") => ({
+  answer: partial.trim() ? partial : (steps.findLast((s) => s.text.trim())?.text ?? ""),
+  outputs: steps.flatMap(queryOutputs),
 });
 
 export async function POST(req: Request) {
@@ -78,8 +86,10 @@ export async function POST(req: Request) {
   const modelMessages = await convertToModelMessages(history);
 
   // Null when Langfuse isn't configured; the answer is the same either way.
-  const trace = startAnswerTrace(messages.filter((m) => m.role === "user").map(textOf));
+  // Built from the trimmed history: what the model never sees can't come back in an answer.
+  const trace = startAnswerTrace(history.filter((m) => m.role === "user").map(textOf));
   let steps: Step[] = [];
+  let partial = "";
 
   const answer = () =>
     streamText({
@@ -93,12 +103,17 @@ export async function POST(req: Request) {
       experimental_telemetry: trace?.telemetry,
       onStepFinish: (step) => {
         steps = [...steps, step];
+        partial = "";
       },
-      onFinish: (event) => trace?.finish({ ...summarize(event.steps), outcome: "completed" }),
-      onAbort: (event) => trace?.finish({ ...summarize(event.steps), outcome: "stopped" }),
+      onChunk: ({ chunk }) => {
+        if (chunk.type === "text-delta") partial += chunk.text;
+      },
+      onFinish: (event) =>
+        trace?.finish({ ...summarize(event.steps), outcome: "completed", cutOff: event.finishReason === "length" }),
+      onAbort: () => trace?.finish({ ...summarize(steps, partial), outcome: "stopped" }),
       onError: ({ error }) => {
         console.error("[chat] stream error", error);
-        trace?.finish({ ...summarize(steps), outcome: "failed" });
+        trace?.finish({ ...summarize(steps, partial), outcome: "failed" });
       },
     });
   const result = trace ? trace.run(answer) : answer();
@@ -106,7 +121,7 @@ export async function POST(req: Request) {
   if (trace) {
     after(async () => {
       // Only counts if nothing above ran, such as when the connection dropped.
-      trace.finish({ ...summarize(steps), outcome: "stopped" });
+      trace.finish({ ...summarize(steps, partial), outcome: "stopped" });
       await flushLangfuse();
     });
   }

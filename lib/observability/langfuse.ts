@@ -3,7 +3,19 @@ import { LangfuseSpanProcessor } from "@langfuse/otel";
 import { setLangfuseTracerProvider } from "@langfuse/tracing";
 import { context, type Tracer } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
+import { BasicTracerProvider, type ReadableSpan } from "@opentelemetry/sdk-trace-base";
+
+/**
+ * The AI SDK copies a failed call's message and stack into its entries, and a
+ * provider's message can quote the visitor. Keep only that it failed.
+ */
+class QuietSpanProcessor extends LangfuseSpanProcessor {
+  onEnd(span: ReadableSpan): void {
+    span.events.length = 0;
+    delete span.status.message;
+    super.onEnd(span);
+  }
+}
 
 type Recorder = { client: LangfuseClient; processor: LangfuseSpanProcessor; tracer: Tracer };
 
@@ -33,10 +45,11 @@ let recorder: Recorder | null = null;
 export function getRecorder(): Recorder | null {
   if (!isRecordingOn()) return null;
   if (!recorder) {
-    const processor = new LangfuseSpanProcessor({
+    const processor = new QuietSpanProcessor({
       ...settings(),
       environment: recordingEnvironment(),
       release: process.env.VERCEL_GIT_COMMIT_SHA,
+      mediaUploadEnabled: false, // answers are text; never fetch or upload anything a visitor pasted
     });
     const provider = new BasicTracerProvider({ spanProcessors: [processor] });
     setLangfuseTracerProvider(provider);

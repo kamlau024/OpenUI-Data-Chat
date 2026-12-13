@@ -54,7 +54,7 @@ One record ("trace") per question, with a main entry named `chat-answer`:
 | --- | --- |
 | Input | The question, plus up to 3 earlier questions so follow-ups like "and in 2018?" make sense |
 | Output | The answer text, in OpenUI Lang |
-| Metadata | Each query's SQL, row count and first 50 rows (marked when cut) or its error; outcome (`completed`, `stopped`, `failed`) |
+| Metadata | Each query's SQL, row count and first 50 rows (marked when cut) or its error; outcome (`completed`, `stopped`, `failed`); whether it hit the length limit |
 | Also | Model, tokens, timings, code version, environment (`production`, `preview`, `development`) |
 
 The AI SDK's own entries carry model, tokens and timings only (`recordInputs: false`, `recordOutputs: false`), so conversation text lives in one place and is masked once.
@@ -72,7 +72,7 @@ Follow-up suggestion calls are not recorded.
 
 | Score | Source | Values |
 | --- | --- | --- |
-| `answered` | Automatic | Yes/no: the answer finished and has text |
+| `answered` | Automatic | Yes/no: the answer finished, has text and didn't hit the length limit |
 | `query_ok` | Automatic | Yes/no: the last query worked. Not scored when no query ran |
 | `renders` | Automatic | Yes/no: the OpenUI parser accepts the answer, so no broken charts |
 | `visitor_rating` | Thumbs | Up/down |

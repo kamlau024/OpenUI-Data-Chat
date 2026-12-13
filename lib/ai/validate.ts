@@ -28,6 +28,7 @@ export function validateShapes(messages: UIMessage[]): string | null {
   for (const m of messages) {
     if (m.role !== "user" && m.role !== "assistant") return `Unexpected message role "${m.role}"`;
     if (!Array.isArray(m.parts)) return "Malformed message";
+    let questionChars = 0;
     for (const p of m.parts) {
       const type = (p as { type?: unknown }).type;
       if (typeof type !== "string") return "Malformed message part";
@@ -35,7 +36,8 @@ export function validateShapes(messages: UIMessage[]): string | null {
         if (type !== "text") return `Unexpected part "${type}" in a question`;
         const text = (p as { text?: unknown }).text;
         if (typeof text !== "string") return "Malformed message part";
-        if (text.length > config.MAX_MESSAGE_CHARS) return "A question in this chat is too long";
+        questionChars += text.length; // across parts, or many small parts would add up to a huge question
+        if (questionChars > config.MAX_MESSAGE_CHARS) return "A question in this chat is too long";
       } else if (!ASSISTANT_PARTS.has(type)) {
         return `Unexpected part "${type}" in an answer`;
       } else if (type === "dynamic-tool" && (p as { toolName?: unknown }).toolName !== "run_query") {
