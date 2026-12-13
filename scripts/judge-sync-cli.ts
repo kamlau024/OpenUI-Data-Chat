@@ -1,5 +1,4 @@
 /** Usage: pnpm judge:sync [--live on|off] */
-import { JUDGE_SCORE } from "@/lib/evals/judge";
 import { isRecordingOn } from "@/lib/observability/is-recording-on";
 import { langfuseJudgeApi, syncJudge } from "./judge-sync";
 import { loadLocalEnv, withLangfuse } from "./langfuse-run";
@@ -16,7 +15,9 @@ async function main() {
     if (result[key].length) console.log(`${key}: ${result[key].join(", ")}`);
   }
   console.log(`Live grading is ${result.live ? "ON" : "off"}.`);
-  if (!result.unchanged.includes(JUDGE_SCORE)) console.log("The judge changed. Run pnpm eval:judge to check it.");
+  if (result.judgeChanged) {
+    console.log(`The judge is new or changed, so live grading stays off until it passes: run pnpm eval:judge${result.wasLive || live === true ? ", then pnpm judge:sync --live on" : ""}.`);
+  }
 }
 
 main().catch((err) => {

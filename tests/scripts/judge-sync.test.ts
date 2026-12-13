@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { judgeEvaluator } from "@/lib/evals/judge";
-import { GATEWAY_URL, syncJudge, type JudgeApi } from "@/scripts/judge-sync";
+import { applyTestResult, GATEWAY_URL, syncJudge, type JudgeApi } from "@/scripts/judge-sync";
 
 type Stored = { id: string; name: string; [k: string]: unknown };
 
@@ -60,6 +60,7 @@ describe("syncJudge", () => {
 
   it("only turns live grading on or off when told to", async () => {
     const f = fakeApi();
+    await syncJudge(f.api, { live: "keep" });
     await syncJudge(f.api, { live: true });
     expect(live(f.rules).enabled).toBe(true);
     await syncJudge(f.api, { live: "keep" });
@@ -82,5 +83,50 @@ describe("syncJudge", () => {
   it("accepts the gateway address with a trailing slash", async () => {
     const f = fakeApi([{ provider: "gw", baseURL: `${GATEWAY_URL}/` }]);
     expect((await syncJudge(f.api, { live: "keep" })).created).toHaveLength(3);
+  });
+
+  it("won't turn live grading on for a judge that has just been created or changed", async () => {
+    const f = fakeApi();
+    expect(await syncJudge(f.api, { live: true })).toMatchObject({ live: false, judgeChanged: true });
+    expect(live(f.rules).enabled).toBe(false);
+  });
+
+  it("turns live grading off before uploading a changed judge", async () => {
+    const f = fakeApi();
+    await syncJudge(f.api, { live: "keep" });
+    await syncJudge(f.api, { live: true });
+    f.evaluators[0].prompt = [{ role: "user", content: "old" }];
+    f.calls.length = 0;
+    expect(await syncJudge(f.api, { live: "keep" })).toMatchObject({ live: false, wasLive: true, judgeChanged: true });
+    expect(live(f.rules).enabled).toBe(false);
+    expect(f.calls).toEqual(["update rule", "update evaluator"]);
+  });
+
+  it("stops when Langfuse has paused the judge, and says why", async () => {
+    const f = fakeApi();
+    await syncJudge(f.api, { live: "keep" });
+    Object.assign(f.evaluators[0], { status: "paused", pausedMessage: "Budget exceeded" });
+    await expect(syncJudge(f.api, { live: "keep" })).rejects.toThrow(/paused[^]*Budget exceeded/);
+  });
+});
+
+describe("applyTestResult", () => {
+  const setup = async (wasLive: boolean) => {
+    const f = fakeApi();
+    await syncJudge(f.api, { live: "keep" });
+    if (wasLive) await syncJudge(f.api, { live: true });
+    return f;
+  };
+  it("turns live grading off when the judge fails, even if its prompt didn't change", async () => {
+    const f = await setup(true);
+    expect(await applyTestResult(f.api, { passed: false, wasLive: true })).toBe(false);
+    expect(live(f.rules).enabled).toBe(false);
+  });
+  it("resumes live grading after a pass only if it was on before", async () => {
+    const f = await setup(false);
+    expect(await applyTestResult(f.api, { passed: true, wasLive: true })).toBe(true);
+    const g = await setup(false);
+    expect(await applyTestResult(g.api, { passed: true, wasLive: false })).toBe(false);
+    expect(live(g.rules).enabled).toBe(false);
   });
 });

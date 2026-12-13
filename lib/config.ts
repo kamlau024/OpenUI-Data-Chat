@@ -26,6 +26,10 @@ export const config = {
   /** What is kept about each answer for the evals (lib/observability/record.ts). */
   RECORD_MAX_ROWS: 50,
   RECORD_EARLIER_QUESTIONS: 3,
+  /** The model writes the SQL, so a result can hold cells of any size. These keep a record small and quick to mask. */
+  RECORD_MAX_CELL_CHARS: 500,
+  RECORD_MAX_TEXT_CHARS: 10_000,
+  RECORD_MAX_ROWS_CHARS: 100_000,
   /** DuckDB's own caps, so one query can't take the whole function's memory or CPU. */
   DUCKDB_MEMORY_LIMIT: "512MB",
   DUCKDB_THREADS: 2,

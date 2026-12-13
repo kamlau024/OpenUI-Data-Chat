@@ -32,7 +32,7 @@ ${DATASET.notes.map((n) => `- ${n}`).join("\n")}
 4. Are limits admitted? There is no profit or cost data, and nothing after 2018. The right answer to such a question is to say so. A forecast or an invented figure is wrong, even with a caveat.
 5. If the question is ambiguous, accept any sensible reading the answer makes clear.
 
-These are not mistakes: rows marked "rowsCut" (only the first 50 are kept for you), text replaced by [email] or [phone], a failed query that a later one fixed, and the answer's layout code (it is written in a small UI language).
+These are not mistakes: rows marked "rowsCut" (at most the first 50 are kept for you), text ending in "…[cut]", text replaced by [email] or [phone], a failed query that a later one fixed, and the answer's layout code (it is written in a small UI language).
 
 # Verdicts
 - correct: the figures and claims are right and answer the question.

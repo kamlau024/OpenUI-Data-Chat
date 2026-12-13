@@ -130,7 +130,7 @@ An answer can look right and still be wrong. Evals measure how often that happen
 
 ### What is recorded
 
-Only when the three `LANGFUSE_*` variables are set, and then a line under the input says so. Each record holds the question (plus up to three earlier ones), the answer, the SQL with up to 50 result rows, the model, token counts and timings.
+Only when the three `LANGFUSE_*` variables are set, and then a line under the input says so. Each record holds the question (plus up to three earlier ones), the answer, the SQL with up to 50 result rows (very long values are cut), the model, token counts and timings.
 
 - Email addresses and phone numbers are masked before anything is sent. Masking goes by pattern, so it can miss unusual formats.
 - IP addresses, browser details and visitor IDs are never recorded.
@@ -142,7 +142,10 @@ Only when the three `LANGFUSE_*` variables are set, and then a line under the in
 1. Create a Langfuse project and put its keys and address in `.env.local` as the three `LANGFUSE_*` variables. This is enough for recording, the automatic checks, ratings and saved `pnpm eval` runs.
 2. For the judge, create a Vercel AI Gateway key with a monthly spending limit. In Langfuse, under **Settings → LLM Connections**, add a connection: adapter `openai`, base URL `https://ai-gateway.vercel.sh/v1`, that key, and the custom model `anthropic/claude-sonnet-5.5`.
 3. Run `pnpm judge:sync` to create the judge, then `pnpm eval:judge` to test it.
-4. If it passes, `pnpm judge:sync --live on` starts grading live answers, and `--live off` stops it.
+4. For a deployed app, set the same three variables in the Vercel project and deploy again. Preview and local apps that have them record too, under their own environment name.
+5. If the judge passed, `pnpm judge:sync --live on` starts grading live answers, and `--live off` stops it. Changing the judge turns live grading off until it passes again.
+
+Langfuse pauses the judge if the gateway refuses it, for example for a wrong key or a reached spending limit. `pnpm judge:sync` then shows the reason. Fix the cause and reactivate the judge in Langfuse.
 
 ## Running locally
 

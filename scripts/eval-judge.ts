@@ -7,7 +7,7 @@ import type { LangfuseClient } from "@langfuse/client";
 import { JUDGE_MODEL, JUDGE_SCORE } from "@/lib/evals/judge";
 import { isRecordingOn } from "@/lib/observability/is-recording-on";
 import { judgeCases, meetsBar } from "./judge-cases";
-import { CALIBRATION_DATASET, langfuseJudgeApi, syncJudge } from "./judge-sync";
+import { applyTestResult, CALIBRATION_DATASET, langfuseJudgeApi, syncJudge } from "./judge-sync";
 import { loadLocalEnv, localVersion, runName, saveRun, withLangfuse } from "./langfuse-run";
 
 const WAIT_MS = 180_000;
@@ -35,8 +35,9 @@ async function main() {
   loadLocalEnv();
   if (!isRecordingOn()) throw new Error("Set the three LANGFUSE_* variables in .env.local first (see .env.example).");
 
-  const results = await withLangfuse(async (client) => {
-    await syncJudge(langfuseJudgeApi(client), { live: "keep" });
+  const { results, good, live } = await withLangfuse(async (client) => {
+    const api = langfuseJudgeApi(client);
+    const { wasLive } = await syncJudge(api, { live: "keep" });
     const run = await saveRun(client, {
       dataset: CALIBRATION_DATASET,
       runName: runName({ model: JUDGE_MODEL, commit: localVersion().commit, now: new Date() }),
@@ -53,15 +54,17 @@ async function main() {
 
     const traces = new Map(run.itemResults.map((r) => [(r.item as { id: string }).id, r.traceId ?? ""]));
     const verdicts = await waitForVerdicts(client, [...traces.values()]);
-    return judgeCases.map((c) => ({ ...c, graded: verdicts.get(traces.get(`${CALIBRATION_DATASET}-${c.id}`) ?? "") }));
+    const results = judgeCases.map((c) => ({ ...c, graded: verdicts.get(traces.get(`${CALIBRATION_DATASET}-${c.id}`) ?? "") }));
+    const good = meetsBar(results.map(({ right, graded }) => ({ right, verdict: graded?.verdict ?? null })));
+    return { results, good, live: await applyTestResult(api, { passed: good, wasLive }) };
   });
 
   for (const { id, right, graded } of results) {
     const ok = meetsBar([{ right, verdict: graded?.verdict ?? null }]);
     console.log(`${ok ? "PASS" : "FAIL"}  ${id.padEnd(24)} ${graded?.verdict ?? "no verdict"}${graded?.comment ? `\n      ${graded.comment}` : ""}`);
   }
-  const good = meetsBar(results.map(({ right, graded }) => ({ right, verdict: graded?.verdict ?? null })));
-  console.log(good ? "\nThe judge is good enough to grade live answers." : "\nThe judge is not good enough yet. Keep live grading off.");
+  console.log(good ? "\nThe judge is good enough to grade live answers." : "\nThe judge is not good enough yet.");
+  console.log(`Live grading is ${live ? "ON" : "off"}.${good && !live ? " To start it: pnpm judge:sync --live on" : ""}`);
   process.exitCode = good ? 0 : 1;
 }
 

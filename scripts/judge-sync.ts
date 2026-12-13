@@ -49,6 +49,14 @@ export async function syncJudge(api: JudgeApi, opts: { live: boolean | "keep" })
   const [evaluators, rules] = [await api.evaluators.list(), await api.rules.list()];
   const result = { created: [] as string[], updated: [] as string[], unchanged: [] as string[] };
 
+  const paused = (list: Named[], name: string) => {
+    const found = list.find((x) => x.name === name) as (Named & { status?: string; pausedMessage?: string | null }) | undefined;
+    if (found?.status !== "paused") return;
+    throw new Error(
+      `Langfuse has paused the judge, so nothing is being graded: ${found.pausedMessage ?? "no reason given"}\nFix the cause (for example the gateway key or its spending limit), then reactivate "${name}" in Langfuse under Evaluators.`,
+    );
+  };
+
   const sync = async <Body extends { name: string }>(store: Store<Body>, existing: Named | undefined, body: Body) => {
     if (!existing) {
       result.created.push(body.name);
@@ -69,11 +77,23 @@ export async function syncJudge(api: JudgeApi, opts: { live: boolean | "keep" })
   const oldLive = findOne(rules, liveRule("", false).name) as (Named & { enabled?: boolean }) | undefined;
   const oldTest = findOne(rules, calibrationRule("", "").name);
 
+  const wasLive = oldLive?.enabled ?? false;
+  const judgeChanged = !oldEvaluator || !matches(evaluator, oldEvaluator);
+  // Visitors' answers are never graded by a judge that hasn't passed its test.
+  if (judgeChanged && oldLive && wasLive) await api.rules.update(oldLive.id, liveRule(oldEvaluator?.id ?? "", false));
+
   const evaluatorId = await sync(api.evaluators, oldEvaluator, evaluator);
   await sync(api.rules, oldTest, calibrationRule(evaluatorId, await api.datasetId(CALIBRATION_DATASET)));
-  const live = opts.live === "keep" ? (oldLive?.enabled ?? false) : opts.live;
-  await sync(api.rules, oldLive, liveRule(evaluatorId, live));
-  return { ...result, live };
+  const live = !judgeChanged && (opts.live === "keep" ? wasLive : opts.live);
+  const [liveNow] = judgeChanged && oldLive ? (await api.rules.list()).filter((r) => r.id === oldLive.id) : [oldLive];
+  await sync(api.rules, liveNow, liveRule(evaluatorId, live));
+  paused(judgeChanged ? await api.evaluators.list() : evaluators, evaluator.name);
+  return { ...result, live, wasLive, judgeChanged };
+}
+
+/** After `pnpm eval:judge`: live grading stays on, or comes back on, only with a judge that passed. Returns whether it is on. */
+export async function applyTestResult(api: JudgeApi, { passed, wasLive }: { passed: boolean; wasLive: boolean }): Promise<boolean> {
+  return (await syncJudge(api, { live: passed && wasLive })).live;
 }
 
 /** Reads every page of a list. */

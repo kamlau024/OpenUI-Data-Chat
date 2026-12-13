@@ -51,4 +51,40 @@ describe("buildRecord", () => {
     expect(sent).not.toMatch(/ana@example/);
     expect(sent).not.toMatch(/91234/);
   });
+
+  it("stays fast and small when a query returns huge cells, columns or SQL", () => {
+    const digits = "129.9 58 1 ".repeat(60_000);
+    const wide = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`column_${i}`, "x".repeat(400)]));
+    const outputs = [
+      ok(Array.from({ length: 50 }, () => ({ a: digits, b: digits }))),
+      ok(Array.from({ length: 50 }, () => ({ [digits]: 1 }))),
+      ok(Array.from({ length: 50 }, () => wide), digits),
+      { sql: digits, error: digits },
+    ];
+    const started = performance.now();
+    const r = buildRecord({ ...base, questions: ["call +1 555 123 4567"], answer: digits, outputs });
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(JSON.stringify(r).length).toBeLessThan(300_000);
+    expect(r.metadata.queries[2]).toMatchObject({ rowCount: 50, rowsCut: true });
+  });
+
+  it("shortens a long cell and says so, without leaving part of a phone number", () => {
+    for (let pad = 470; pad < 510; pad++) {
+      const r = buildRecord({
+        ...base,
+        questions: ["call 415-555-2671 or ana@example.com"],
+        outputs: [ok([{ a: `${"word ".repeat(200).slice(0, pad)} 415 555 2671 ana@example.com ${"more words ".repeat(50)}` }])],
+      });
+      const [q] = r.metadata.queries;
+      const cell = "rows" in q ? String(q.rows[0].a) : "";
+      expect(cell).toMatch(/…\[cut\]$/);
+      expect(cell).not.toMatch(/415|example|\bana/);
+    }
+  });
+
+  it("keeps ordinary results whole", () => {
+    const rows = Array.from({ length: 50 }, (_, i) => ({ category: `category_${i}`, state: "SP", sales: 1258681.34 + i, orders: i, share: 0.1 }));
+    const [q] = buildRecord({ ...base, questions: ["q"], outputs: [ok(rows)] }).metadata.queries;
+    expect(q).toMatchObject({ rows, rowsCut: false });
+  });
 });
