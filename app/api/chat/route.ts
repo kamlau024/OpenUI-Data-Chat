@@ -1,11 +1,14 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
+import { after } from "next/server";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { trimHistory } from "@/lib/ai/history";
 import { MAX_BODY_BYTES, validateHistory, validateShapes } from "@/lib/ai/validate";
-import { runQueryTool } from "@/lib/ai/run-query-tool";
+import { runQueryTool, type RunQueryOutput } from "@/lib/ai/run-query-tool";
 import { config } from "@/lib/config";
 import { getDataSource } from "@/lib/data";
+import { flushLangfuse } from "@/lib/observability/langfuse";
+import { startAnswerTrace, TRACE_HEADER } from "@/lib/observability/trace-answer";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/http";
 
@@ -24,6 +27,13 @@ function textOf(m: UIMessage): string {
   return m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
 }
 
+type Step = { text: string; toolResults: { output: unknown }[] };
+
+/** What the visitor saw: the last step that wrote text, and every query result. */
+const summarize = (steps: Step[]) => ({
+  answer: steps.findLast((s) => s.text.trim())?.text ?? "",
+  outputs: steps.flatMap((s) => s.toolResults.map((r) => r.output as RunQueryOutput)),
+});
 
 export async function POST(req: Request) {
   let messages: UIMessage[];
@@ -64,19 +74,45 @@ export async function POST(req: Request) {
     );
   }
 
-  const result = streamText({
-    model: openai(config.openaiModel()),
-    system: await getSystemPrompt(),
-    messages: await convertToModelMessages(history),
-    tools: { run_query: runQueryTool },
-    stopWhen: stepCountIs(config.MAX_TOOL_STEPS),
-    maxOutputTokens: config.MAX_OUTPUT_TOKENS,
-  });
+  const system = await getSystemPrompt();
+  const modelMessages = await convertToModelMessages(history);
+
+  // Null when Langfuse isn't configured; the answer is the same either way.
+  const trace = startAnswerTrace(messages.filter((m) => m.role === "user").map(textOf));
+  let steps: Step[] = [];
+
+  const answer = () =>
+    streamText({
+      model: openai(config.openaiModel()),
+      system,
+      messages: modelMessages,
+      tools: { run_query: runQueryTool },
+      stopWhen: stepCountIs(config.MAX_TOOL_STEPS),
+      maxOutputTokens: config.MAX_OUTPUT_TOKENS,
+      abortSignal: req.signal, // Stop in the browser also stops paying for the answer
+      experimental_telemetry: trace?.telemetry,
+      onStepFinish: (step) => {
+        steps = [...steps, step];
+      },
+      onFinish: (event) => trace?.finish({ ...summarize(event.steps), outcome: "completed" }),
+      onAbort: (event) => trace?.finish({ ...summarize(event.steps), outcome: "stopped" }),
+      onError: ({ error }) => {
+        console.error("[chat] stream error", error);
+        trace?.finish({ ...summarize(steps), outcome: "failed" });
+      },
+    });
+  const result = trace ? trace.run(answer) : answer();
+
+  if (trace) {
+    after(async () => {
+      // Only counts if nothing above ran, such as when the connection dropped.
+      trace.finish({ ...summarize(steps), outcome: "stopped" });
+      await flushLangfuse();
+    });
+  }
 
   return result.toUIMessageStreamResponse({
-    onError: (error) => {
-      console.error("[chat] stream error", error);
-      return "Something went wrong answering that. Please try again.";
-    },
+    headers: trace ? { [TRACE_HEADER]: trace.traceId } : undefined,
+    onError: () => "Something went wrong answering that. Please try again.",
   });
 }

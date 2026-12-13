@@ -109,3 +109,83 @@ describe("POST /api/chat follow-up questions (real wire format)", async () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("POST /api/chat recording", () => {
+  const finish = vi.fn();
+  const startAnswerTrace = vi.fn();
+  const flushLangfuse = vi.fn(async () => {});
+  const later: (() => Promise<void>)[] = [];
+  const row = { sql: "SELECT 1", columns: ["n"], rows: [{ n: 1 }], rowCount: 1, truncated: false, durationMs: 1 };
+  const steps = [
+    { text: "", toolResults: [{ output: row }] },
+    { text: "the answer", toolResults: [] },
+  ];
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.doMock("next/server", () => ({ after: (fn: () => Promise<void>) => void later.push(fn) }));
+    vi.doMock("@/lib/observability/trace-answer", () => ({ TRACE_HEADER: "x-trace-id", startAnswerTrace }));
+    vi.doMock("@/lib/observability/langfuse", () => ({ flushLangfuse }));
+    later.length = 0;
+    finish.mockReset();
+    flushLangfuse.mockClear();
+    startAnswerTrace.mockReset();
+    startAnswerTrace.mockReturnValue({ traceId: "t".repeat(32), telemetry: { isEnabled: true }, run: (fn: () => unknown) => fn(), finish });
+    checkRateLimit.mockResolvedValue({ ok: true });
+    streamText.mockReset();
+    streamText.mockReturnValue({
+      toUIMessageStreamResponse: (o?: { headers?: Record<string, string> }) => new Response("stream", { headers: o?.headers }),
+    });
+  });
+
+  const ask = async (messages: unknown[] = [userMsg("profit?")]) => {
+    const { POST } = await import("@/app/api/chat/route");
+    const req = post({ messages });
+    return { res: await POST(req), req, opts: streamText.mock.calls[0][0] };
+  };
+
+  it("sends the trace ID back and stops the model when the visitor does", async () => {
+    const { res, req, opts } = await ask();
+    expect(res.headers.get("x-trace-id")).toBe("t".repeat(32));
+    expect(opts.abortSignal).toBe(req.signal);
+    expect(opts.experimental_telemetry).toEqual({ isEnabled: true });
+  });
+
+  it("works the same, without the header, when recording is off", async () => {
+    startAnswerTrace.mockReturnValue(null);
+    const { res, opts } = await ask();
+    expect(res.status).toBe(200);
+    expect(res.headers.has("x-trace-id")).toBe(false);
+    expect(opts.experimental_telemetry).toBeUndefined();
+    expect(later).toHaveLength(0);
+    expect(() => opts.onFinish({ steps })).not.toThrow();
+  });
+
+  it("passes every question to the recorder, and never the visitor's address", async () => {
+    await ask([userMsg("first"), { id: "a", role: "assistant", parts: [{ type: "text", text: "reply" }] }, userMsg("second")]);
+    expect(startAnswerTrace).toHaveBeenCalledWith(["first", "second"]);
+    expect(JSON.stringify(startAnswerTrace.mock.calls)).not.toContain("9.9.9.9");
+  });
+
+  it("records the final text and the query results when the answer finishes", async () => {
+    const { opts } = await ask();
+    opts.onFinish({ steps });
+    expect(finish).toHaveBeenCalledWith({ answer: "the answer", outputs: [row], outcome: "completed" });
+  });
+
+  it("records stopped and failed answers as such", async () => {
+    const { opts } = await ask();
+    opts.onAbort({ steps: steps.slice(0, 1) });
+    opts.onError({ error: new Error("x") });
+    expect(finish.mock.calls.map(([a]) => a.outcome)).toEqual(["stopped", "failed"]);
+    expect(finish.mock.calls[0][0].outputs).toEqual([row]);
+  });
+
+  it("closes an answer that never reported an end, then sends everything", async () => {
+    await ask();
+    expect(later).toHaveLength(1);
+    await later[0]();
+    expect(finish).toHaveBeenCalledWith(expect.objectContaining({ outcome: "stopped" }));
+    expect(flushLangfuse).toHaveBeenCalled();
+  });
+});

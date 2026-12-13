@@ -1,4 +1,4 @@
-import { createParser, type LibraryJSONSchema, type Parser } from "@openuidev/lang-core";
+import { createParser, type LibraryJSONSchema, type Parser, type ValidationError } from "@openuidev/lang-core";
 import spec from "@/lib/ai/generated/spec.json";
 import type { AnswerRecord } from "./record";
 
@@ -6,12 +6,22 @@ export type AutoScore = { name: "answered" | "query_ok" | "renders"; value: 0 | 
 
 let parser: Parser | null = null;
 
+const definitions = spec.schema.$defs as Record<string, { required?: string[] }>;
+
+/** A bad optional setting is dropped and the rest still draws; a bad required one removes the whole part. */
+function isHarmless(error: ValidationError): boolean {
+  if (error.code === "excess-args") return true;
+  const prop = error.path.split("/")[1];
+  return error.code === "type-mismatch" && Boolean(prop) && !definitions[error.component]?.required?.includes(prop);
+}
+
 /** Why the browser couldn't draw this answer properly, or null when it can. */
 function renderProblem(answer: string): string | null {
-  parser ??= createParser(spec.schema as LibraryJSONSchema, spec.root);
+  parser ??= createParser(spec.schema as unknown as LibraryJSONSchema, spec.root);
   const { root, meta } = parser.parse(answer);
   if (!root) return "The answer isn't valid OpenUI Lang";
-  if (meta.errors.length > 0) return meta.errors[0].message.slice(0, 200);
+  const broken = meta.errors.find((e) => !isHarmless(e));
+  if (broken) return broken.message.slice(0, 200);
   if (meta.unresolved.length > 0) return `Refers to missing parts: ${meta.unresolved.join(", ").slice(0, 200)}`;
   return null;
 }

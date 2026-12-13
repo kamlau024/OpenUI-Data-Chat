@@ -38,6 +38,13 @@ describe("autoScores", () => {
     expect(renders?.comment).toBeTruthy();
   });
 
+  it("ignores a bad optional setting, which the browser drops while still drawing the chart", () => {
+    const chart = (args: string) => `root = Col([x])\nd = [{"c":"a","s":1}]\nx = Chart(${args})`;
+    expect(values(record(chart('"bar", d, "c", ["s"], "number", 320'))).renders).toBe(1);
+    expect(values(record(chart('"pizza", d, "c", ["s"]'))).renders).toBe(0);
+    expect(values(record(chart('"bar"'))).renders).toBe(0);
+  });
+
   it("fails answered when the answer is empty, and doesn't score renders", () => {
     expect(values(record("  ", [worked]))).toEqual({ answered: 0, query_ok: 1 });
   });
