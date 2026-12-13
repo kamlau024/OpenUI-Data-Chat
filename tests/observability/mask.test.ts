@@ -20,6 +20,7 @@ describe("createMasker", () => {
     const { question } = createMasker([]);
     expect(question("415-555-2671, thanks")).toBe("[phone], thanks");
     expect(question("4155552671,")).toBe("[phone],");
+    expect(question("+33 1 23 45 67 89")).toBe("[phone]");
     expect(question("in 2017 415-555-2671 415-555-9999.")).toBe("in 2017 [phone] [phone].");
     expect(question("josé@example.com, ana@exämple.com")).toBe("[email], [email]");
     expect(question("my phone is 3456-7890")).toBe("my phone is [phone]");
@@ -54,6 +55,22 @@ describe("createMasker", () => {
     expect(m.echo("call (11) 91234-5678")).toBe("call [phone]");
     const us = createMasker(["415-555-2671"]);
     expect(us.echo("(415) 555-2671 or +1 415 555 2671 or 4155552671")).toBe("[phone] or [phone] or [phone]");
+  });
+
+  it("masks unusual and over-long email addresses whole", () => {
+    const { question } = createMasker([]);
+    for (const email of ["o'brien@example.com", "a!b#c@example.com", `${"x".repeat(90)}@example.com`, `ana@${"y".repeat(70)}.com`, "ana@mail.example.com.br"]) {
+      expect(question(`write to ${email}.`)).toBe("write to [email].");
+    }
+  });
+
+  it("masks a known number glued to other text", () => {
+    const us = createMasker(["415-555-2671"]);
+    expect(us.echo("tel4155552671 AS p4155552671, 4155552671.00, 415_555_2671")).not.toMatch(/2671/);
+  });
+
+  it("masks every email in an answer: this data has none, so it came from a visitor", () => {
+    expect(createMasker([]).echo("where e like '%bob@example.com%'")).toBe("where e like '%[email]%'");
   });
 
   it("never masks numbers in answers that the visitor didn't type as contact details", () => {

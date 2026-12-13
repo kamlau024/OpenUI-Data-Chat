@@ -86,8 +86,8 @@ export async function POST(req: Request) {
   const modelMessages = await convertToModelMessages(history);
 
   // Null when Langfuse isn't configured; the answer is the same either way.
-  // Built from the trimmed history: what the model never sees can't come back in an answer.
-  const trace = startAnswerTrace(history.filter((m) => m.role === "user").map(textOf));
+  // Every question sent, not just the kept ones: a kept answer can repeat details from a dropped question.
+  const trace = startAnswerTrace(messages.filter((m) => m.role === "user").map(textOf));
   let steps: Step[] = [];
   let partial = "";
 

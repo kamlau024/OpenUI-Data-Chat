@@ -185,11 +185,9 @@ describe("POST /api/chat recording", () => {
     expect(finish.mock.calls[0][0].answer).toBe("half an answer");
   });
 
-  it("only passes on questions the model will see, however many are sent", async () => {
+  it("passes on every question sent, since a kept answer can repeat details from a dropped one", async () => {
     await ask(Array.from({ length: 60 }, (_, i) => userMsg(`q${i}`)));
-    const [questions] = startAnswerTrace.mock.calls[0];
-    expect(questions).toHaveLength(20);
-    expect(questions.at(-1)).toBe("q59");
+    expect(startAnswerTrace.mock.calls[0][0]).toHaveLength(60);
   });
 
   it("records stopped and failed answers as such", async () => {
