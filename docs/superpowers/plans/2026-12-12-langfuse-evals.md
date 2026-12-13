@@ -229,12 +229,14 @@ export function syncJudge(api: JudgeApi, opts: { live: boolean | "keep" }): Prom
 
 👤 Needs the owner's setup: Langfuse keys in `.env.local`, the gateway key, and the Langfuse LLM connection. Check only that the variables are set; never print them.
 
-- [ ] **Step 1:** Ask one local question containing a made-up email. Expected: one `chat-answer` trace in `development`, masked, with three scores. Count its units and correct the design's estimate if it isn't about 9.
-- [ ] **Step 2:** Rate it up, then down, then clear it. Expected: one score that changes, then disappears.
-- [ ] **Step 3:** Stop an answer midway. Expected: outcome `stopped`, no scores.
-- [ ] **Step 4:** Time the first streamed word over 5 questions, with and without recording. Expected: no difference beyond normal variation.
-- [ ] **Step 5:** `pnpm eval http://localhost:3124`. Expected: 12/12, and a run in Langfuse with the same results.
-- [ ] **Step 6:** `pnpm judge:sync` twice, then `pnpm eval:judge`. Expected: the second sync changes nothing, and the bar is met. If not, improve the prompt and repeat. If the gateway connection itself fails, stop and tell the owner.
-- [ ] **Step 7:** Re-take the README images if the notice shows in them. Commit.
+- [x] **Step 1:** Ask one local question containing a made-up email. Expected: one `chat-answer` trace in `development`, masked, with three scores. Count its units and correct the design's estimate if it isn't about 9.
+- [x] **Step 2:** Rate it up, then down, then clear it. Expected: one score that changes, then disappears.
+- [x] **Step 3:** Stop an answer midway. Expected: outcome `stopped`, no scores.
+- [x] **Step 4:** Time the first streamed word over 5 questions, with and without recording. Expected: no difference beyond normal variation.
+- [x] **Step 5:** `pnpm eval http://localhost:3124`. Expected: 12/12, and a run in Langfuse with the same results.
+- [x] **Step 6:** `pnpm judge:sync` twice, then `pnpm eval:judge`. Expected: the second sync changes nothing, and the bar is met. If not, improve the prompt and repeat. If the gateway connection itself fails, stop and tell the owner.
+- [x] **Step 7:** Re-take the README images if the notice shows in them. Commit.
+
+**Found live:** Langfuse ignored a delete sent within about 4 to 7 seconds of a rating, so a quick take-back was lost. The browser now holds it until the rating is 15 seconds old. The judge passed 12 of 12, and the live rule graded a finished answer and skipped a stopped one. The README images don't show the notice, so they stay. `pnpm eval` scored 11 of 12: the app sometimes invents a 2030 forecast.
 
 **Then stop.** Publishing, adding the Langfuse keys to Vercel and `pnpm judge:sync --live on` are the owner's decisions.

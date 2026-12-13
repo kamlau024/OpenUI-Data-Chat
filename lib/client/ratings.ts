@@ -56,13 +56,39 @@ export function createRatings(store: KeyValueStore) {
 
 export type Ratings = ReturnType<typeof createRatings>;
 
-/** Sends a rating. If it fails the visitor isn't bothered: it only helps the demo's own quality checks. */
-export async function sendRating(rating: Rating, fetcher: typeof fetch = fetch): Promise<void> {
-  try {
-    await fetcher("/api/feedback", {
+/** Langfuse ignores a delete until it has finished storing the score, which took it 4 to 7 seconds when measured. */
+const SETTLE_MS = 15_000;
+
+/** Sends ratings. If one fails the visitor isn't bothered: it only helps the demo's own quality checks. */
+export function createRatingSender(fetcher: typeof fetch = (...args) => fetch(...args)) {
+  const ratedAt = new Map<string, number>();
+  const held = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const post = (rating: Rating) =>
+    void fetcher("/api/feedback", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(rating),
-    });
-  } catch {}
+    }).catch(() => {});
+
+  return (rating: Rating): void => {
+    const { traceId, value } = rating;
+    clearTimeout(held.get(traceId));
+    held.delete(traceId);
+    if (value !== null) {
+      ratedAt.set(traceId, Date.now());
+      return post(rating);
+    }
+    const wait = (ratedAt.get(traceId) ?? -Infinity) + SETTLE_MS - Date.now();
+    if (wait <= 0) return post(rating);
+    held.set(
+      traceId,
+      setTimeout(() => {
+        held.delete(traceId);
+        post(rating);
+      }, wait),
+    );
+  };
 }
+
+export const sendRating = createRatingSender();

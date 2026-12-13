@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createRatings, sendRating } from "@/lib/client/ratings";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRatings, createRatingSender } from "@/lib/client/ratings";
 import { STORAGE_PREFIX, type KeyValueStore } from "@/lib/client/threads-storage";
 
 function memoryStore(seed: Record<string, string> = {}): KeyValueStore {
@@ -61,12 +61,61 @@ describe("createRatings", () => {
   });
 });
 
-describe("sendRating", () => {
-  it("posts the rating and swallows failures", async () => {
+describe("createRatingSender", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const setup = () => {
+    const sent: unknown[] = [];
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+      const { traceId, value } = JSON.parse(String(init.body));
+      sent.push([traceId, value]);
+      return new Response(null, { status: 204 });
+    });
+    return { sent, fetcher, send: createRatingSender(fetcher as unknown as typeof fetch) };
+  };
+
+  it("posts a rating right away", () => {
+    const { send, sent, fetcher } = setup();
+    send({ traceId: id(1), value: "up" });
+    send({ traceId: id(1), value: "down" });
+    expect(sent).toEqual([[id(1), "up"], [id(1), "down"]]);
+    expect(fetcher).toHaveBeenCalledWith("/api/feedback", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("swallows failures", async () => {
     const fetcher = vi.fn(async () => {
       throw new Error("offline");
     });
-    await expect(sendRating({ traceId: id(1), value: "up" }, fetcher as unknown as typeof fetch)).resolves.toBeUndefined();
-    expect(fetcher).toHaveBeenCalledWith("/api/feedback", expect.objectContaining({ method: "POST", body: JSON.stringify({ traceId: id(1), value: "up" }) }));
+    createRatingSender(fetcher as unknown as typeof fetch)({ traceId: id(1), value: "up" });
+    await vi.runAllTimersAsync();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds a quick take-back until Langfuse can delete the rating", () => {
+    const { send, sent } = setup();
+    send({ traceId: id(1), value: "up" });
+    vi.advanceTimersByTime(2_000);
+    send({ traceId: id(1), value: null });
+    vi.advanceTimersByTime(12_999);
+    expect(sent).toEqual([[id(1), "up"]]);
+    vi.advanceTimersByTime(1);
+    expect(sent).toEqual([[id(1), "up"], [id(1), null]]);
+  });
+
+  it("drops a held take-back when the visitor rates again", () => {
+    const { send, sent } = setup();
+    send({ traceId: id(1), value: "up" });
+    send({ traceId: id(1), value: null });
+    send({ traceId: id(2), value: "up" }); // another answer doesn't matter
+    send({ traceId: id(1), value: "down" });
+    vi.advanceTimersByTime(60_000);
+    expect(sent).toEqual([[id(1), "up"], [id(2), "up"], [id(1), "down"]]);
+  });
+
+  it("takes back an older rating right away", () => {
+    const { send, sent } = setup();
+    send({ traceId: id(1), value: null }); // rated before a reload
+    expect(sent).toEqual([[id(1), null]]);
   });
 });

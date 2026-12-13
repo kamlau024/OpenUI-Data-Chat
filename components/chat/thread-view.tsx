@@ -74,7 +74,7 @@ export function ThreadView({
     if (!answer) return;
     ratings.rate(keyOf(answer), value);
     const rating = ratings.get(keyOf(answer));
-    if (rating) void sendRating(rating);
+    if (rating) sendRating(rating);
   };
 
   if (messages.length === 0 && !isRunning) {

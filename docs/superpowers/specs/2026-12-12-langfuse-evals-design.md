@@ -122,7 +122,7 @@ The app being tested records these questions too, under its own environment. Run
 | Judge, hard stop | A $5 monthly limit on the gateway key, about 380 graded answers. Grading stops there; the site doesn't |
 | Langfuse free plan | 50,000 units a month at roughly 9 units per question, so about 5,500 questions, or 180 a day. Past that, recording may stop until the next month |
 
-The unit count is checked against a real trace during the build.
+Checked against a real answer: one trace, 5 entries and 3 scores, so 9 units. An answer that runs more queries uses a few more.
 
 ## What the owner sets up
 
