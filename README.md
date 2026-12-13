@@ -1,4 +1,4 @@
-# OpenUI Data Chat: an experiment to replace dashboards
+# OpenUI Data Chat: an experiment to replace pre-built dashboards
 
 Most AI chats answer in text, even when a chart would say it better. This project is an experiment with a different approach: what if the model could answer with the interface itself?
 
@@ -55,32 +55,18 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Browser
-      UI[Kokonut-styled chat shell] --> H[OpenUI react-headless<br/>ChatProvider / useThread]
-      H --> R[OpenUI react-lang Renderer<br/>+ component library]
-      UI --> P[Inspect panel<br/>SQL + raw rows]
-      LS[(localStorage<br/>chats)] --- H
-    end
-    H -- POST /api/chat --> API
-    subgraph Vercel function
-      API[Route handler] --> RL[Rate limiter<br/>Upstash]
-      API --> LLM[AI SDK streamText<br/>+ run_query tool]
-      LLM --> G[Query guard]
-      G --> DS[DataSource interface]
-      DS --> DUCK[(DuckDB in-memory<br/>7 tables from Parquet)]
-    end
-    LLM <--> OAI[OpenAI API]
-    UI -- thumbs up/down --> FB["/api/feedback"]
-    API -. masked record + checks .-> LF[(Langfuse<br/>optional)]
-    FB -.-> LF
-    LF -. a share of answers .-> J[AI judge<br/>Claude via Vercel AI Gateway]
-```
+<a href="https://openui-data-chat.vercel.app/diagrams/architecture.html">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture.dark.svg">
+  <img alt="Architecture of OpenUI Data Chat. In the browser, the chat UI saves chats to localStorage, draws answers with the OpenUI renderer and shows each query's SQL and raw rows in the inspect panel. It posts to API routes in a Vercel function, which check rate limits in Upstash Redis and send the prompt and the run_query tool to OpenAI. The model's SQL goes through the run_query tool and its SQL guard to a locked-down, in-memory DuckDB, loaded at start from seven Parquet tables of the Olist dataset. A recorder masks and checks each answer and sends it to Langfuse after the reply, where an AI judge, Claude via Vercel AI Gateway, grades 20% of answers." src="docs/diagrams/architecture.light.svg">
+</picture>
+</a>
+
+<sub>Click the diagram to open the interactive version: zoom, search, and links to the source code. Ctrl-click (⌘-click on Mac) to open it in a new tab.</sub>
 
 1. The browser posts the chat to `/api/chat`.
 2. The route checks input size and the rate limit, then calls the model with the OpenUI system prompt, a description of the tables and how they join, and the `run_query` tool.
-3. The model can call `run_query({ sql, purpose })` up to 5 times per answer. The results go back to the model and also stream to the browser.
+3. The model can call `run_query({ sql, purpose })`, and has at most 5 steps per answer, including the one that writes it. The results go back to the model and also stream to the browser.
 4. The model writes its answer in OpenUI Lang, and the browser renders it as it arrives.
 
 | Path | What's there |

@@ -1,0 +1,510 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "OpenUI Data Chat — Architecture",
+    "output": "docs/diagrams/architecture/architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/kamlau024/OpenUI-Data-Chat.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "53b01dc2c868ff25a5a37acc715ab7a4c6fdb517"
+    }
+  },
+  "components": [
+    {
+      "id": "saved",
+      "type": "database",
+      "label": "Saved chats",
+      "sublabel": "localStorage",
+      "pos": [
+        125,
+        90
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/client/threads-storage.ts",
+          "line": 36,
+          "end_line": 51,
+          "label": "localStorage, or memory if blocked"
+        },
+        {
+          "path": "lib/client/threads-storage.ts",
+          "line": 81,
+          "end_line": 105,
+          "label": "saves each finished reply"
+        }
+      ]
+    },
+    {
+      "id": "chat-ui",
+      "type": "frontend",
+      "label": "Chat UI",
+      "sublabel": "OpenUI react-headless",
+      "pos": [
+        125,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "components/chat/app-shell.tsx",
+          "line": 36,
+          "end_line": 53,
+          "label": "ChatProvider and the app shell"
+        },
+        {
+          "path": "lib/client/llm.ts",
+          "line": 4,
+          "end_line": 8,
+          "label": "streams from /api/chat"
+        }
+      ]
+    },
+    {
+      "id": "renderer",
+      "type": "frontend",
+      "label": "Answer renderer",
+      "sublabel": "OpenUI react-lang",
+      "pos": [
+        40,
+        400
+      ],
+      "size": [
+        145,
+        64
+      ],
+      "sources": [
+        {
+          "path": "components/chat/answer-body.tsx",
+          "line": 32,
+          "end_line": 42,
+          "label": "draws the answer as it streams"
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "type": "frontend",
+      "label": "Inspect panel",
+      "sublabel": "SQL + raw rows",
+      "pos": [
+        215,
+        400
+      ],
+      "size": [
+        145,
+        64
+      ],
+      "sources": [
+        {
+          "path": "components/inspect/inspect-panel.tsx",
+          "line": 13,
+          "end_line": 37,
+          "label": "each answer's queries"
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "type": "external",
+      "label": "OpenAI",
+      "sublabel": "gpt-5.4-mini",
+      "pos": [
+        420,
+        40
+      ],
+      "size": [
+        130,
+        64
+      ],
+      "sources": [
+        {
+          "path": "app/api/chat/route.ts",
+          "line": 94,
+          "end_line": 104,
+          "label": "writes SQL and the answer"
+        },
+        {
+          "path": "app/api/suggest/route.ts",
+          "line": 44,
+          "end_line": 50,
+          "label": "writes the follow-ups"
+        }
+      ]
+    },
+    {
+      "id": "redis",
+      "type": "external",
+      "label": "Upstash Redis",
+      "sublabel": "rate limits",
+      "pos": [
+        580,
+        40
+      ],
+      "size": [
+        130,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/rate-limit.ts",
+          "line": 11,
+          "end_line": 15,
+          "label": "separate limits per route"
+        },
+        {
+          "path": "lib/rate-limit.ts",
+          "line": 45,
+          "end_line": 58,
+          "label": "per visitor, then the whole site"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API routes",
+      "sublabel": "/chat · /suggest · /feedback",
+      "pos": [
+        450,
+        200
+      ],
+      "size": [
+        230,
+        144
+      ],
+      "sources": [
+        {
+          "path": "app/api/chat/route.ts",
+          "line": 46,
+          "end_line": 108,
+          "label": "answers questions"
+        },
+        {
+          "path": "app/api/suggest/route.ts",
+          "line": 22,
+          "end_line": 56,
+          "label": "suggests follow-ups"
+        },
+        {
+          "path": "app/api/feedback/route.ts",
+          "line": 21,
+          "end_line": 53,
+          "label": "saves thumbs up or down"
+        }
+      ]
+    },
+    {
+      "id": "tool",
+      "type": "security",
+      "label": "run_query tool",
+      "sublabel": "SQL guard",
+      "pos": [
+        780,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/ai/run-query-tool.ts",
+          "line": 11,
+          "end_line": 33,
+          "label": "guard first, then run"
+        },
+        {
+          "path": "lib/sql/guard.ts",
+          "line": 82,
+          "end_line": 93,
+          "label": "one SELECT only"
+        }
+      ]
+    },
+    {
+      "id": "duckdb",
+      "type": "database",
+      "label": "DuckDB",
+      "sublabel": "in memory · locked down",
+      "pos": [
+        1060,
+        240
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/data/duckdb.ts",
+          "line": 26,
+          "end_line": 44,
+          "label": "load, cap and lock"
+        },
+        {
+          "path": "lib/data/duckdb.ts",
+          "line": 62,
+          "end_line": 90,
+          "label": "200 rows, with a timeout"
+        },
+        {
+          "path": "lib/data/duckdb.ts",
+          "line": 149,
+          "end_line": 158,
+          "label": "allowed functions only"
+        }
+      ]
+    },
+    {
+      "id": "parquet",
+      "type": "database",
+      "label": "Olist dataset",
+      "sublabel": "7 Parquet tables",
+      "pos": [
+        1060,
+        400
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/data/dataset.ts",
+          "line": 8,
+          "end_line": 38,
+          "label": "the tables and what they hold"
+        }
+      ]
+    },
+    {
+      "id": "recorder",
+      "type": "backend",
+      "label": "Recorder",
+      "sublabel": "masks, then checks",
+      "pos": [
+        480,
+        440
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/observability/mask.ts",
+          "line": 102,
+          "end_line": 102,
+          "label": "hides emails and phone numbers"
+        },
+        {
+          "path": "lib/observability/scores.ts",
+          "line": 39,
+          "end_line": 39,
+          "label": "automatic checks"
+        },
+        {
+          "path": "lib/observability/trace-answer.ts",
+          "line": 26,
+          "end_line": 63,
+          "label": "records one answer"
+        }
+      ]
+    },
+    {
+      "id": "langfuse",
+      "type": "external",
+      "label": "Langfuse",
+      "sublabel": "answers + scores",
+      "pos": [
+        480,
+        600
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/observability/langfuse.ts",
+          "line": 43,
+          "end_line": 59,
+          "label": "only when its keys are set"
+        }
+      ]
+    },
+    {
+      "id": "judge",
+      "type": "external",
+      "label": "AI judge",
+      "sublabel": "Claude via AI Gateway",
+      "pos": [
+        800,
+        600
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "lib/evals/judge.ts",
+          "line": 14,
+          "end_line": 17,
+          "label": "model and verdicts"
+        },
+        {
+          "path": "lib/evals/judge.ts",
+          "line": 82,
+          "end_line": 94,
+          "label": "which live answers it grades"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Browser",
+      "wraps": [
+        "saved",
+        "chat-ui",
+        "renderer",
+        "inspect"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Vercel function",
+      "wraps": [
+        "api",
+        "tool",
+        "duckdb",
+        "parquet",
+        "recorder"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "ask",
+      "from": "chat-ui",
+      "to": "api",
+      "label": "POST, streams back",
+      "variant": "emphasis"
+    },
+    {
+      "id": "save-chats",
+      "from": "chat-ui",
+      "to": "saved",
+      "label": "save"
+    },
+    {
+      "id": "render",
+      "from": "chat-ui",
+      "to": "renderer",
+      "label": "OpenUI Lang"
+    },
+    {
+      "id": "show-sql",
+      "from": "chat-ui",
+      "to": "inspect",
+      "label": "query results"
+    },
+    {
+      "id": "prompt",
+      "from": "api",
+      "to": "openai",
+      "label": "prompt + tool",
+      "variant": "emphasis"
+    },
+    {
+      "id": "limit",
+      "from": "api",
+      "to": "redis",
+      "label": "check limit",
+      "variant": "security"
+    },
+    {
+      "id": "query",
+      "from": "api",
+      "to": "tool",
+      "label": "SQL",
+      "variant": "emphasis"
+    },
+    {
+      "id": "run",
+      "from": "tool",
+      "to": "duckdb",
+      "label": "one SELECT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "load",
+      "from": "parquet",
+      "to": "duckdb",
+      "label": "load at start",
+      "variant": "dashed"
+    },
+    {
+      "id": "record",
+      "from": "api",
+      "to": "recorder",
+      "label": "answers",
+      "variant": "dashed"
+    },
+    {
+      "id": "send",
+      "from": "recorder",
+      "to": "langfuse",
+      "label": "after the reply",
+      "variant": "dashed"
+    },
+    {
+      "id": "grade",
+      "from": "langfuse",
+      "to": "judge",
+      "label": "20% of answers",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "How an answer is made",
+      "items": [
+        "The model queries the data, then writes the answer in OpenUI Lang, in at most 5 steps",
+        "Query results go back to the model and stream to the browser",
+        "/api/suggest then asks the model for three follow-ups"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Guardrails",
+      "items": [
+        "Questions, follow-ups and ratings each have their own rate limit",
+        "A query must be one SELECT that uses only allowed functions",
+        "DuckDB can't read files or change settings once the tables are loaded"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Quality checks (optional)",
+      "items": [
+        "Runs only when the Langfuse keys are set",
+        "Visitors' thumbs go from /api/feedback to Langfuse",
+        "The judge marks an answer correct, minor_issue or wrong"
+      ]
+    }
+  ]
+}
