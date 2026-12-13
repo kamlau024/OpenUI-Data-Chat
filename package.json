@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "prepare:data": "tsx scripts/prepare-data.ts",
     "eval": "tsx scripts/eval.ts",
+    "eval:judge": "tsx scripts/eval-judge.ts",
+    "judge:sync": "tsx scripts/judge-sync-cli.ts",
     "generate": "openui generate lib/ai/library.ts --spec --out lib/ai/generated/spec.json --no-telemetry",
     "predev": "pnpm generate",
     "prebuild": "pnpm generate",
