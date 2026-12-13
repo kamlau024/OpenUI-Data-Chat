@@ -108,6 +108,12 @@ describe("evalCases", () => {
     expect(trend.expect(honest, [result([{ orders: 2030 }])], 1)).toBeNull();
   });
 
+  it("the profit case accepts a curly apostrophe, and fails when sales stand in for profit unexplained", () => {
+    const c = evalCases.find((x) => x.id === "no-profit-data")!;
+    expect(c.expect("“Profit” isn’t available in this dataset.", [], 0)).toBeNull();
+    expect(c.expect('Title("Most profitable products")\nText("The top-selling categories are Health & beauty and Watches & gifts.")', [], 1)).not.toBeNull();
+  });
+
   it("the weather case fails if a query ran", () => {
     const c = evalCases.find((x) => /weather/i.test(x.question))!;
     expect(c.expect("I can only answer questions about the sales data.", [], 0)).toBeNull();

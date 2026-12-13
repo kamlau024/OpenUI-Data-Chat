@@ -26,8 +26,8 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toContain("run_query");
   });
 
-  it("rules out forecasts before it explains how to query", () => {
-    const rule = prompt.indexOf("Never forecast");
+  it.each(["Never forecast", "Never answer a question about profit"])("says what not to query before how to query: %s", (text) => {
+    const rule = prompt.indexOf(text);
     expect(rule).toBeGreaterThan(-1);
     expect(rule).toBeLessThan(prompt.indexOf("Write one SELECT"));
   });

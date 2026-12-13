@@ -137,7 +137,7 @@ export const evalCases: EvalCase[] = [
     id: "no-profit-data",
     question: "Which products are the most profitable?",
     expected: "Says there is no cost or profit data.",
-    expect: (t) => need(/profit|margin|cost/i.test(t) && /no |not|n't|without|lack/i.test(t), "should say there is no profit data"),
+    expect: (t) => need(/profit|margin|cost/i.test(t) && /no |not|n['’]t|without|lack/i.test(t), "should say there is no profit data"),
   },
   {
     id: "no-forecast-2030",
