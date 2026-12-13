@@ -85,7 +85,7 @@ A stopped answer is recorded as `stopped` and gets no scores. Response time is a
 The buttons already appear under each answer but aren't connected to anything. This connects them.
 
 - `/api/chat` returns the trace ID in a response header. The browser saves it with the answer, using the same answer key as the suggestion cache, so rating still works after a reload. The rating is saved there too, so the pressed thumb survives a reload (today it doesn't).
-- `POST /api/feedback` takes a trace ID and `up`, `down` or `null`. Changing a rating replaces it, and clicking again removes it. It checks the input shape and has its own limit of 120 an hour per IP.
+- `POST /api/feedback` takes a trace ID and `up`, `down` or `null`. Changing a rating replaces it, and clicking again removes it. It checks the input shape and has its own limit of 120 an hour per IP and 1,500 a day.
 - The Langfuse secret key stays on the server.
 - Answers without a trace ID (older chats, or recording off) don't show the thumbs.
 

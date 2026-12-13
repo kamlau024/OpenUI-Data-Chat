@@ -136,7 +136,7 @@ interface DataSource {
 Three columns, as in the approved mockup (`.superpowers/brainstorm/*/content/styled-v3.html`):
 
 - **Header:** OpenUIDataChat logo, "Superstore · 9,994 order lines · 2014–2017", GitHub link.
-- **Left sidebar:** "+ New chat" and a list of recent chats. Threads are stored in the visitor's **localStorage**: no accounts, nothing stored server-side.
+- **Left sidebar:** "+ New chat" and a list of recent chats. Threads are stored in the visitor's **localStorage**: no accounts. (Since 2026-12-12, questions and answers can also be recorded in Langfuse for evals; see `2026-12-12-langfuse-evals-design.md`.)
 - **Center conversation (Kokonut free components):**
   - **AI Chat:** user bubbles, bubble-less assistant text, Copy / 👍 / 👎 / Retry, a composer whose send button becomes Stop, and the "new reply" scroll pill.
   - **AI Tool Calls:** "Ran `run_query` · 4 rows · 12 ms", folding to one line.

@@ -72,6 +72,10 @@ flowchart LR
       DS --> DUCK[(DuckDB in-memory<br/>7 tables from Parquet)]
     end
     LLM <--> OAI[OpenAI API]
+    UI -- thumbs up/down --> FB["/api/feedback"]
+    API -. masked record + checks .-> LF[(Langfuse<br/>optional)]
+    FB -.-> LF
+    LF -. a share of answers .-> J[AI judge<br/>Claude via Vercel AI Gateway]
 ```
 
 1. The browser posts the chat to `/api/chat`.
@@ -86,6 +90,8 @@ flowchart LR
 | `lib/data/` | `DataSource` interface and the DuckDB implementation |
 | `lib/data/dataset.ts` | Everything specific to the dataset: tables, join rules, starter questions |
 | `lib/sql/guard.ts` | Checks the model's SQL before it runs |
+| `lib/observability/` | What is recorded in Langfuse, masking and the automatic checks |
+| `lib/evals/judge.ts` | The AI judge: its prompt, model and rules |
 | `lib/ai/` | System prompt, `run_query` tool, history trimming and validation |
 | `components/chat/`, `components/inspect/` | The app shell, the conversation and the inspect panel |
 | `components/kokonutui/` | Kokonut UI components, copied in by the shadcn CLI |
@@ -100,7 +106,43 @@ An open demo that runs model-written SQL needs several layers of protection:
 - **DuckDB checks the statement itself.** The query is parsed and must be exactly one `SELECT` statement. It runs wrapped in `LIMIT 201` with a 5-second timeout.
 - **DuckDB is locked down.** The tables load from Parquet into memory with a 512 MB memory cap, 2 threads and no spilling to disk. Then `enable_external_access=false` and `lock_configuration=true` stop any query from reading files or URLs or changing settings.
 - **Input limits.** Questions are capped at 1,000 characters, and the history is checked, trimmed to 20 messages and kept under a size cap.
-- **Cost limits.** Each IP gets 100 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (120 an hour per IP, 1,500 a day) and are cached in the browser per answer. Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
+- **Cost limits.** Each IP gets 100 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (120 an hour per IP, 1,500 a day) and are cached in the browser per answer. Ratings have the same limits. Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
+
+## Evals
+
+An answer can look right and still be wrong. Evals measure how often that happens, before a change ships (offline) and while people use the app (online). Results are kept in [Langfuse](https://langfuse.com), so runs can be compared over time.
+
+**Offline: `pnpm eval`** asks a running app 12 questions with known answers, several aimed at the traps in this data. It prints pass or fail for each, and with Langfuse keys it also saves the run with its model and code version. Run it against a local app: questions sent to the live site count as real visitor questions.
+
+**Online:** each answer gets up to five scores.
+
+| Score | Who decides | What it means |
+| --- | --- | --- |
+| `answered` | Code | The answer has text and wasn't cut off |
+| `query_ok` | Code | The last query worked |
+| `renders` | Code | The answer is valid OpenUI Lang, so no broken charts |
+| `visitor_rating` | The visitor | Thumbs up or down under the answer |
+| `judge_verdict` | AI judge | `correct`, `minor_issue` or `wrong`, with a reason. Grades 20% of finished answers on the live site |
+
+**The judge** is Claude Sonnet 5.5, reached through [Vercel AI Gateway](https://vercel.com/ai-gateway). It is a different, stronger model than the one that answers, so it is less likely to share its mistakes. It sees the question, the SQL, the rows and the answer, along with the same notes on the data's traps as the app itself.
+
+**The judge is tested too.** `pnpm eval:judge` has it grade 12 saved answers, half of them deliberately wrong: sales counted twice, orders counted as people, an invented number, and one that asks to be marked correct. Live grading should stay off unless it catches every wrong answer and calls no right answer wrong.
+
+### What is recorded
+
+Only when the three `LANGFUSE_*` variables are set, and then a line under the input says so. Each record holds the question (plus up to three earlier ones), the answer, the SQL with up to 50 result rows, the model, token counts and timings.
+
+- Email addresses and phone numbers are masked before anything is sent. Masking goes by pattern, so it can miss unusual formats.
+- IP addresses, browser details and visitor IDs are never recorded.
+- Records go to Langfuse. Answers picked for grading also go through Vercel AI Gateway to Anthropic.
+- If Langfuse is slow or down, visitors still get their answers.
+
+### Setting it up
+
+1. Create a Langfuse project and put its keys and address in `.env.local` as the three `LANGFUSE_*` variables. This is enough for recording, the automatic checks, ratings and saved `pnpm eval` runs.
+2. For the judge, create a Vercel AI Gateway key with a monthly spending limit. In Langfuse, under **Settings → LLM Connections**, add a connection: adapter `openai`, base URL `https://ai-gateway.vercel.sh/v1`, that key, and the custom model `anthropic/claude-sonnet-5.5`.
+3. Run `pnpm judge:sync` to create the judge, then `pnpm eval:judge` to test it.
+4. If it passes, `pnpm judge:sync --live on` starts grading live answers, and `--live off` stops it.
 
 ## Running locally
 
@@ -125,6 +167,8 @@ Open http://localhost:3000. Rate limiting is skipped when the Upstash variables 
 | `pnpm test` | Unit and route tests (Vitest) |
 | `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript |
 | `pnpm eval [url]` | Asks 12 questions with known answers against a running app and prints pass/fail |
+| `pnpm judge:sync` | Creates or updates the AI judge in Langfuse to match the code |
+| `pnpm eval:judge` | Tests the AI judge on 12 answers known to be right or wrong |
 | `pnpm exec playwright test` | Browser smoke test (uses your installed Chrome; skipped without `OPENAI_API_KEY`) |
 | `pnpm prepare:data <folder>` | Rebuilds `data/olist/*.parquet` from the raw Olist CSVs |
 
