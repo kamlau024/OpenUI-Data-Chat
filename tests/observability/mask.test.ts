@@ -21,6 +21,8 @@ describe("createMasker", () => {
     expect(question("415-555-2671, thanks")).toBe("[phone], thanks");
     expect(question("4155552671,")).toBe("[phone],");
     expect(question("+33 1 23 45 67 89")).toBe("[phone]");
+    expect(question("it's 4 1 5 5 5 5 2 6 7 1 ok")).toBe("it's [phone] ok");
+    expect(createMasker(["4155552671"]).echo("4 1 5 5 5 5 2 6 7 1")).toBe("[phone]");
     expect(question("in 2017 415-555-2671 415-555-9999.")).toBe("in 2017 [phone] [phone].");
     expect(question("josé@example.com, ana@exämple.com")).toBe("[email], [email]");
     expect(question("my phone is 3456-7890")).toBe("my phone is [phone]");

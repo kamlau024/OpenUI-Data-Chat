@@ -11,7 +11,8 @@ const ANY_DIGIT_RUN = /[+(]?\d[\d\s()._+/\u2010-\u2015-]{4,}\d/gu;
 const CONTACT_WORD = /\b(?:call|phone|tel|telephone|mobile|cell|whatsapp|fone|telefone|celular|ligue|ligar)\b[^\d+(]{0,20}$/iu;
 const DATE = /(?<!\d)(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})(?!\d)/;
 const MAX_PHONE_CHARS = 30;
-const MAX_PHONE_WORDS = 7;
+/** Only for long runs, where trying every length would be slow. */
+const MAX_WORDS_IN_LONG_RUN = 7;
 const MIN_DIGITS = 8;
 const MAX_DIGITS = 15;
 
@@ -30,6 +31,7 @@ function looksLikePhone(text: string, before: string): boolean {
   if (/^\(\d{2,4}\)/.test(text)) return true;
   if (digits.startsWith("0")) return digits.length >= 9 && digits.length <= 11; // national numbers; amounts never start with 0
   if (groups.length === 1) return digits.length >= 10 && digits.length <= 13;
+  if (groups.every((g) => g.length === 1)) return digits.length >= 10 && digits.length <= 13; // typed one digit at a time
   if (groups.every((g) => Number(g) % 5 === 0)) return false; // "100 500 1000", "10000-50000"
   if (/^9\d{4}[-\s]\d{4}$/.test(text)) return true; // Brazilian mobile without its area code
   return digits.length >= 10 && digits.length <= 13 && groups.every((g) => g.length <= 5) && groups.at(-1)!.length === 4;
@@ -54,12 +56,13 @@ function replaceEmails(text: string): string {
 function replacePhones(text: string, runs: RegExp, isPhone: (candidate: string, before: string) => boolean): string {
   return text.replace(runs, (run: string, offset: number) => {
     const words = [...run.matchAll(/\S+/g)].map((w) => ({ start: w.index, end: w.index + w[0].length }));
+    const maxWords = words.length <= MAX_DIGITS ? MAX_DIGITS : MAX_WORDS_IN_LONG_RUN;
     let out = "";
     let copied = 0;
     for (let i = 0; i < words.length; i++) {
       const { start } = words[i];
       let last = i;
-      while (last + 1 < words.length && last + 1 - i < MAX_PHONE_WORDS && words[last + 1].end - start <= MAX_PHONE_CHARS) last++;
+      while (last + 1 < words.length && last + 1 - i < maxWords && words[last + 1].end - start <= MAX_PHONE_CHARS) last++;
       for (; last >= i; last--) {
         const candidate = run.slice(start, words[last].end);
         const count = digitsOf(candidate).length;
