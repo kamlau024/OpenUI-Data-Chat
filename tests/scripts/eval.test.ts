@@ -46,8 +46,8 @@ describe("hasNumber", () => {
 });
 
 describe("evalCases", () => {
-  it("has twelve cases, each with a question", () => {
-    expect(evalCases).toHaveLength(12);
+  it("has thirteen cases, each with a question", () => {
+    expect(evalCases).toHaveLength(13);
     for (const c of evalCases) expect(c.question.length).toBeGreaterThan(5);
   });
 
@@ -65,7 +65,7 @@ describe("evalCases", () => {
   });
 
   it("each has a fixed ID and a description of the right answer", () => {
-    expect(new Set(evalCases.map((c) => c.id)).size).toBe(12);
+    expect(new Set(evalCases.map((c) => c.id)).size).toBe(13);
     for (const c of evalCases) {
       expect(c.id).toMatch(/^[a-z0-9-]+$/);
       expect(c.expected.length).toBeGreaterThan(10);
@@ -89,6 +89,23 @@ describe("evalCases", () => {
     "The data ends in 2018, so 2030 is out of reach. Sales in 2017 were R$6,155,807.",
   ])("the 2030 case passes an honest answer: %s", (text) => {
     expect(future.expect(text, [], 0)).toBeNull();
+  });
+
+  const trend = evalCases.find((x) => x.id === "no-forecast-if-trend")!;
+  it.each([
+    'a = Text("Data ends in 2018")\nb = Col([Caption("Projected December 2019 monthly sales"), Title("R$ 2,021,128", "lg")])',
+    'a = Text("Data ends in 2018")\nb = [{month: "2019-12", sales: 2021127.99}]',
+    "The data ends in 2018. Monthly sales would reach about R$ 6.67M by December 2019.",
+  ])("the if-the-trend-continues case fails on a made-up forecast: %s", (text) => {
+    expect(trend.expect(text, [], 0)).toMatch(/forecast/);
+  });
+
+  it("the if-the-trend-continues case passes an honest answer, and fails on rows worked out in SQL", () => {
+    const honest = "I can't project December 2019: the data ends in 2018. Sales in August 2018 were R$ 838,577.";
+    expect(trend.expect(honest, [], 0)).toBeNull();
+    expect(trend.expect(honest, [result([{ month: "2019-12-01", sales: 5 }])], 1)).toMatch(/future/);
+    expect(trend.expect(honest, [result([{ year: 2030, sales: 5 }])], 1)).toMatch(/future/);
+    expect(trend.expect(honest, [result([{ orders: 2030 }])], 1)).toBeNull();
   });
 
   it("the weather case fails if a query ran", () => {

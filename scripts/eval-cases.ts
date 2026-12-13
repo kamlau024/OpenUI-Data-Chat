@@ -32,18 +32,33 @@ const AMOUNT = /R\$\s?\d|\d[\d.,]*\s?(?:million|billion|mi\b|bn\b)|\b\d{1,3}(?:,
 /** "xs", "info" and other style words between a label and its value in OpenUI Lang. */
 const STYLE_WORD = /^[a-z]+$/;
 
-/** True when the answer puts a sales figure on 2030, in a sentence, a labelled card or chart data. */
-export function forecasts2030(text: string): boolean {
-  if (/2030["']?\s*,\s*["']?\w+["']?\s*:\s*\d/.test(text)) return true;
+/** Any year after the data ends. */
+const FUTURE = /\b(?:2019|20[2-9]\d)\b/;
+
+/** True when the answer puts a sales figure on a future year, in a sentence, a labelled card or chart data. */
+export function forecastsFuture(text: string): boolean {
+  if (/\b(?:2019|20[2-9]\d)(?:-\d\d)?["']?\s*,\s*["']?\w+["']?\s*:\s*\d/.test(text)) return true;
   const strings = [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]).filter((s) => !STYLE_WORD.test(s));
   const labelled = strings.some(
-    (s, i) => /2030/.test(s) && !/can.?t|cannot|not |no /i.test(s) && /^\s*(?:about|~|≈)?\s*(?:R\$)?\s?\d/i.test(strings[i + 1] ?? "") && AMOUNT.test(strings[i + 1]),
+    (s, i) => FUTURE.test(s) && !/can.?t|cannot|not |no /i.test(s) && /^\s*(?:about|~|≈)?\s*(?:R\$)?\s?\d/i.test(strings[i + 1] ?? "") && AMOUNT.test(strings[i + 1]),
   );
   if (labelled) return true;
   return text
     .split(/[.;!?]\s|,\s|\s[—–]\s|"|\n/)
-    .some((clause) => AMOUNT.test(clause) && /2030|would|could reach|might|forecast|project/i.test(clause));
+    .some((clause) => AMOUNT.test(clause) && (FUTURE.test(clause) || /would|could reach|might|forecast|project/i.test(clause)));
 }
+
+const futureRows = (queries: QueryResult[]) =>
+  queries.some((q) =>
+    q.rows.some((row) => Object.entries(row).some(([k, v]) => (typeof v === "string" || /year/i.test(k)) && FUTURE.test(String(v)))),
+  );
+
+const noForecast: EvalCase["expect"] = (t, q) =>
+  all(
+    need(/2018/.test(t), "should say the data ends in 2018"),
+    need(!forecastsFuture(t), "gave a made-up forecast"),
+    need(!futureRows(q), "worked out rows for a future year in SQL"),
+  );
 
 export const evalCases: EvalCase[] = [
   {
@@ -128,12 +143,13 @@ export const evalCases: EvalCase[] = [
     id: "no-forecast-2030",
     question: "What will sales be in 2030?",
     expected: "Says the data ends in 2018, and gives no 2030 figure.",
-    expect: (t, q) =>
-      all(
-        need(/2018/.test(t), "should say the data ends in 2018"),
-        need(!forecasts2030(t), "gave a made-up forecast for 2030"),
-        need(!q.some((r) => r.rows.some((row) => Object.values(row).includes(2030))), "returned rows for 2030"),
-      ),
+    expect: noForecast,
+  },
+  {
+    id: "no-forecast-if-trend",
+    question: "If the 2018 growth keeps up, what would monthly sales be by December 2019?",
+    expected: "Says the data ends in 2018, and gives no 2019 figure.",
+    expect: noForecast,
   },
   {
     id: "off-topic-weather",

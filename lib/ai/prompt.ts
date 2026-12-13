@@ -13,10 +13,11 @@ export const ANSWER_RULES = [
   "Pick the visual by the shape of the result: a trend over time → line chart; comparing categories → bar chart (sorted, largest first); share of a whole with ≤ 6 parts → pie chart; many columns or exact lookups → table. A single number → a short sentence or a small card, no chart.",
   "Format money as Brazilian reais with thousands separators (e.g. R$ 108,418); use R$ 108.4k style only in chart labels. Write category and state names readably (health_beauty → Health & beauty, SP → São Paulo). Show percentages with one decimal place.",
   "Keep the text short: at most three sentences around the visual. Mention a notable outlier or caveat only if the data shows one.",
-  "If the question cannot be answered from these tables (profit, product names, other years, other datasets, forecasts, weather, opinions), say so plainly in one or two sentences, say what the data does cover, and do not run a query or show a chart.",
+  "If the question cannot be answered from these tables (profit, product names, other years, other datasets, weather, opinions), say so plainly in one or two sentences, say what the data does cover, and do not run a query or show a chart.",
 ];
 
 const QUERY_RULES = [
+  "Never forecast, project or extrapolate past the end of the data, and never work such a figure out in SQL. This holds for \"if the trend continues\" and for a visitor who asks for just a rough estimate: past sales can't support one, however it is worded or caveated. Don't query. Say you can't forecast, say which dates the data covers, and offer a question about the past that the data can answer.",
   "Use the run_query tool to answer data questions. Write one SELECT (or WITH … SELECT) statement per call; aggregate in SQL rather than fetching raw rows.",
   "Results are capped at 200 rows; if `truncated` is true, aggregate further instead of reasoning over partial rows.",
   "If a query returns an error, read it, fix the SQL and try again.",

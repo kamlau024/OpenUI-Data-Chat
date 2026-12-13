@@ -112,7 +112,7 @@ An open demo that runs model-written SQL needs several layers of protection:
 
 An answer can look right and still be wrong. Evals measure how often that happens, before a change ships (offline) and while people use the app (online). Results are kept in [Langfuse](https://langfuse.com), so runs can be compared over time.
 
-**Offline: `pnpm eval`** asks a running app 12 questions with known answers, several aimed at the traps in this data. It prints pass or fail for each, and with Langfuse keys it also saves the run with its model and code version. Run it against a local app: questions sent to the live site count as real visitor questions.
+**Offline: `pnpm eval`** asks a running app 13 questions with known answers, several aimed at the traps in this data. It prints pass or fail for each, and with Langfuse keys it also saves the run with its model and code version. Run it against a local app: questions sent to the live site count as real visitor questions.
 
 **Online:** each answer gets up to five scores.
 
@@ -169,7 +169,7 @@ Open http://localhost:3000. Rate limiting is skipped when the Upstash variables 
 | --- | --- |
 | `pnpm test` | Unit and route tests (Vitest) |
 | `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript |
-| `pnpm eval [url]` | Asks 12 questions with known answers against a running app and prints pass/fail |
+| `pnpm eval [url]` | Asks 13 questions with known answers against a running app and prints pass/fail |
 | `pnpm judge:sync` | Creates or updates the AI judge in Langfuse to match the code |
 | `pnpm eval:judge` | Tests the AI judge on 12 answers known to be right or wrong |
 | `pnpm exec playwright test` | Browser smoke test (uses your installed Chrome; skipped without `OPENAI_API_KEY`) |

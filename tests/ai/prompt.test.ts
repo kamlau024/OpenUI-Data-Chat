@@ -26,6 +26,12 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toContain("run_query");
   });
 
+  it("rules out forecasts before it explains how to query", () => {
+    const rule = prompt.indexOf("Never forecast");
+    expect(rule).toBeGreaterThan(-1);
+    expect(rule).toBeLessThan(prompt.indexOf("Write one SELECT"));
+  });
+
   it("includes OpenUI's component instructions, generated locally (not cloud mode)", () => {
     expect(prompt).toContain("Chart");
     expect(prompt).not.toContain("openui:config");
