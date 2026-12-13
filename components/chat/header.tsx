@@ -20,12 +20,20 @@ export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?:
           <PanelLeft className="size-4" />
         </button>
         <Logo className="size-6" />
-        <span className="font-semibold text-[14px] tracking-tight">OpenUIDataChat</span>
+        <span className="flex flex-col items-end gap-0.5 leading-none">
+          <span className="font-semibold text-[14px] leading-none tracking-tight">OpenUIDataChat</span>
+          <span className="rounded-full border border-zinc-200 bg-zinc-100 px-1.5 py-px font-medium text-[10px] text-zinc-600 tabular-nums leading-3 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+            {process.env.NEXT_PUBLIC_APP_VERSION}
+          </span>
+        </span>
       </div>
       <div className="flex items-center gap-3 text-[12px] text-zinc-500">
-        <a className="hidden underline-offset-4 hover:text-zinc-900 hover:underline sm:inline dark:hover:text-zinc-100" href={DATASET.url} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">
-          {DATASET.label}
-        </a>
+        <span className="hidden sm:inline">
+          Kaggle dataset:{" "}
+          <a className="underline-offset-4 hover:text-zinc-900 hover:underline dark:hover:text-zinc-100" href={DATASET.url} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">
+            {DATASET.label}
+          </a>
+        </span>
         <a className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-zinc-600 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" href={REPO_URL} rel="noreferrer" target="_blank">
           <GithubMark className="size-3.5" /> <span className="max-[359px]:sr-only">GitHub</span>
         </a>

@@ -174,6 +174,9 @@ Open http://localhost:3000. Rate limiting is skipped when the Upstash variables 
 | `pnpm eval:judge` | Tests the AI judge on 12 answers known to be right or wrong |
 | `pnpm exec playwright test` | Browser smoke test (uses your installed Chrome; skipped without `OPENAI_API_KEY`) |
 | `pnpm prepare:data <folder>` | Rebuilds `data/olist/*.parquet` from the raw Olist CSVs |
+| `pnpm deploy:prod [--dry-run]` | Deploys `main` to production with its version |
+
+The header shows `v1.0.0` plus the number of the newest merged pull request: after merging #40, the app deploys as `v1.0.0.40`.
 
 ## Switching to Postgres
 

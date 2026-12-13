@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import { resolveVersion } from "./lib/app-version";
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: resolveVersion() },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
