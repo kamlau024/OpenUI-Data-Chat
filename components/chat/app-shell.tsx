@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { InspectPanel } from "@/components/inspect/inspect-panel";
 import { llm } from "@/lib/client/llm";
 import { createPromptHistory } from "@/lib/client/prompt-history";
+import { createRatings } from "@/lib/client/ratings";
 import { createSuggestionCache } from "@/lib/client/suggestions";
 import { createLocalChat, safeStore } from "@/lib/client/threads-storage";
 import { Drawer } from "./drawer";
@@ -16,9 +17,10 @@ import { Sidebar } from "./sidebar";
 import { darkTheme, lightTheme } from "./theme";
 import { ThreadView } from "./thread-view";
 
-export function AppShell() {
+export function AppShell({ recording }: { recording: boolean }) {
   const store = useMemo(() => safeStore(window), []);
-  const chat = useMemo(() => createLocalChat(llm, store), [store]);
+  const ratings = useMemo(() => createRatings(store), [store]);
+  const chat = useMemo(() => createLocalChat(llm, store, ratings.saveTrace), [store, ratings]);
   const promptHistory = useMemo(() => createPromptHistory(store), [store]);
   const suggestionCache = useMemo(() => createSuggestionCache(store), [store]);
   const [selectedId, select] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function AppShell() {
                 <Sidebar />
               </aside>
               <main className="min-w-0 flex-1 px-3 sm:px-4">
-                <ThreadView promptHistory={promptHistory} suggestionCache={suggestionCache} />
+                <ThreadView promptHistory={promptHistory} ratings={ratings} recording={recording} suggestionCache={suggestionCache} />
               </main>
               <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-zinc-100 border-l bg-zinc-50 lg:block dark:border-zinc-800 dark:bg-zinc-900">
                 <InspectPanel />

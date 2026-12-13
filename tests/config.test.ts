@@ -18,6 +18,8 @@ describe("config", () => {
     // Every answer asks for suggestions once, so this must not run out first.
     expect(config.SUGGEST_PER_IP_PER_HOUR).toBeGreaterThan(config.RATE_PER_IP_PER_HOUR);
     expect(config.RATE_GLOBAL_PER_DAY).toBe(500);
+    expect(config.FEEDBACK_PER_IP_PER_HOUR).toBe(120);
+    expect(config.FEEDBACK_GLOBAL_PER_DAY).toBe(1500);
   });
 
   it("falls back to the default model when OPENAI_MODEL is unset", async () => {

@@ -125,6 +125,24 @@ function hash(text: string): string {
 }
 
 /**
+ * Identifies an answer by what it says. Message ids change between the live
+ * chat and the saved one, so anything kept per answer uses this.
+ */
+export const answerKey = (question: string, content: string): string => hash(`${question}\n${content}`);
+
+/** The key of the latest answer in a conversation, or null when it has no text. */
+export function latestAnswerKey(messages: ReadonlyArray<Message>): string | null {
+  const latest = groupAnswers(messages).at(-1);
+  if (!latest?.content.trim()) return null;
+  return answerKey(questionBefore(messages, latest), latest.content);
+}
+
+export function questionBefore(messages: ReadonlyArray<Message>, answer: Answer): string {
+  const asked = messages.find((m) => m.id === answer.afterUserId);
+  return typeof asked?.content === "string" ? asked.content : "";
+}
+
+/**
  * Follow-ups belong to the latest answer, once it has finished and has text:
  * not while it streams, not after an error, and not when a newer question is
  * still waiting for its answer.
@@ -148,7 +166,7 @@ export function followUpTarget(
           .slice(0, FINDINGS_MAX_CHARS)
       : "";
   return {
-    key: hash(`${question}\n${latest.content}`),
+    key: answerKey(question, latest.content),
     question,
     queries: latest.queries.map((q) => q.purpose).filter(Boolean).slice(0, 5),
     findings,

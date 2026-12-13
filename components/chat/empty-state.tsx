@@ -3,10 +3,11 @@
 import AISuggestions, { type Suggestion } from "@/components/kokonutui/ai-suggestions";
 import { DATASET } from "@/lib/data/dataset";
 import { Logo } from "./logo";
+import { RecordingNotice } from "./recording-notice";
 
 export const STARTERS: Suggestion[] = DATASET.starters;
 
-export function EmptyState({ getPrompts, onSend }: { getPrompts: () => string[]; onSend: (text: string) => void }) {
+export function EmptyState({ getPrompts, onSend, recording }: { getPrompts: () => string[]; onSend: (text: string) => void; recording: boolean }) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-4">
       <div className="mb-6 text-center">
@@ -22,6 +23,7 @@ export function EmptyState({ getPrompts, onSend }: { getPrompts: () => string[];
         placeholder="Ask about the data…"
         suggestions={STARTERS}
       />
+      {recording ? <RecordingNotice /> : null}
     </div>
   );
 }

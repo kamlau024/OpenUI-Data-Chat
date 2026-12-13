@@ -71,6 +71,37 @@ describe("createLocalChat storage", () => {
   });
 });
 
+describe("createLocalChat linking answers to their records", async () => {
+  const { vercelAIAdapter, vercelAIMessageFormat } = await import("@openuidev/react-headless");
+  const { answerKey } = await import("@/lib/client/chat-view");
+
+  const ask = async (headers: Record<string, string>) => {
+    const events = [{ type: "start" }, { type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: "the answer" }, { type: "text-end", id: "1" }, { type: "finish" }];
+    const body = `${events.map((e) => `data: ${JSON.stringify(e)}`).join("\n\n")}\n\ndata: [DONE]\n\n`;
+    const llm = {
+      send: async () => new Response(body, { headers: { "content-type": "text/event-stream", ...headers } }),
+      streamProtocol: vercelAIAdapter(),
+      messageFormat: vercelAIMessageFormat,
+    } as unknown as ChatLLM;
+    const linked: [string, string][] = [];
+    const store = memoryStore();
+    const { llm: wrapped } = createLocalChat(llm, store, (key, traceId) => linked.push([key, traceId]));
+    const res = await wrapped.send({ threadId: "t", messages: [firstMsg("why?")] } as unknown as Parameters<ChatLLM["send"]>[0]);
+    await res.text();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(store.data.get(`${STORAGE_PREFIX}:messages:t`)).toContain("the answer");
+    return linked;
+  };
+
+  it("passes on the trace ID under the answer's key", async () => {
+    expect(await ask({ "x-trace-id": "abc" })).toEqual([[answerKey("why?", "the answer"), "abc"]]);
+  });
+
+  it("passes on nothing when the answer wasn't recorded", async () => {
+    expect(await ask({})).toEqual([]);
+  });
+});
+
 describe("createLocalChat with damaged or unavailable storage", async () => {
   const { safeStore } = await import("@/lib/client/threads-storage");
 

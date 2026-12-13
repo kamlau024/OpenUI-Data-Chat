@@ -3,6 +3,7 @@ import { LangfuseSpanProcessor } from "@langfuse/otel";
 import { setLangfuseTracerProvider } from "@langfuse/tracing";
 import { context, type Tracer } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { isRecordingOn } from "./is-recording-on";
 import { BasicTracerProvider, type ReadableSpan } from "@opentelemetry/sdk-trace-base";
 
 /**
@@ -25,10 +26,7 @@ const settings = () => ({
   baseUrl: process.env.LANGFUSE_BASE_URL,
 });
 
-/** Recording is optional: without all three variables nothing is sent anywhere. */
-export function isRecordingOn(): boolean {
-  return Object.values(settings()).every(Boolean);
-}
+export { isRecordingOn };
 
 /** "production", "preview" or "development". The AI judge only looks at production. */
 export function recordingEnvironment(): string {

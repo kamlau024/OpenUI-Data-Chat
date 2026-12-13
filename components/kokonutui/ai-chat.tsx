@@ -40,6 +40,8 @@ export interface ChatMessage {
   text: string;
   /** OpenUIDataChat: what Copy puts on the clipboard, when it differs from `text`. */
   copyText?: string;
+  /** OpenUIDataChat: the saved rating, or false to hide the thumbs. Left out, the row keeps its own. */
+  rating?: Feedback | false;
 }
 
 /** The AI SDK's `useChat` status, so it can be passed straight in. */
@@ -543,6 +545,7 @@ function Reply({
               id={message.id}
               onFeedback={onFeedback}
               onRetry={onRetry}
+              saved={message.rating}
               text={message.copyText ?? message.text}
             />
           </motion.div>
@@ -609,7 +612,9 @@ function Actions({
   alwaysShown,
   onRetry,
   onFeedback,
+  saved,
 }: {
+  saved?: Feedback | false;
   id: string;
   text: string;
   alwaysShown: boolean;
@@ -617,7 +622,8 @@ function Actions({
   onFeedback?: (id: string, value: Feedback) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [rating, setRating] = useState<Feedback>(null);
+  const [ownRating, setRating] = useState<Feedback>(null);
+  const rating = saved === undefined ? ownRating : saved || null;
 
   useEffect(() => {
     if (!copied) {
@@ -663,32 +669,36 @@ function Actions({
         />
         <Tip>Copy</Tip>
       </button>
-      <button
-        aria-label="Good reply"
-        aria-pressed={rating === "up"}
-        className={cn(
-          iconButton,
-          rating === "up" && "text-indigo-600 dark:text-indigo-400"
-        )}
-        onClick={() => rate("up")}
-        type="button"
-      >
-        <ThumbUp filled={rating === "up"} />
-        <Tip>Good reply</Tip>
-      </button>
-      <button
-        aria-label="Bad reply"
-        aria-pressed={rating === "down"}
-        className={cn(
-          iconButton,
-          rating === "down" && "text-rose-600 dark:text-rose-400"
-        )}
-        onClick={() => rate("down")}
-        type="button"
-      >
-        <ThumbDown filled={rating === "down"} />
-        <Tip>Bad reply</Tip>
-      </button>
+      {saved === false ? null : (
+        <>
+          <button
+            aria-label="Good reply"
+            aria-pressed={rating === "up"}
+            className={cn(
+              iconButton,
+              rating === "up" && "text-indigo-600 dark:text-indigo-400"
+            )}
+            onClick={() => rate("up")}
+            type="button"
+          >
+            <ThumbUp filled={rating === "up"} />
+            <Tip>Good reply</Tip>
+          </button>
+          <button
+            aria-label="Bad reply"
+            aria-pressed={rating === "down"}
+            className={cn(
+              iconButton,
+              rating === "down" && "text-rose-600 dark:text-rose-400"
+            )}
+            onClick={() => rate("down")}
+            type="button"
+          >
+            <ThumbDown filled={rating === "down"} />
+            <Tip>Bad reply</Tip>
+          </button>
+        </>
+      )}
       <button
         aria-label="Retry"
         className={iconButton}

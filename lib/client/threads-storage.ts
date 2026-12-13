@@ -6,6 +6,7 @@ import {
   type Thread,
   type UserMessage,
 } from "@openuidev/react-headless";
+import { latestAnswerKey } from "./chat-view";
 
 /** Bump the version when the saved shape changes; old data is then ignored, never parsed. */
 export const STORAGE_PREFIX = "openui-data-chat:v2";
@@ -54,7 +55,12 @@ export function safeStore(win: { localStorage: Storage }): KeyValueStore {
  * stored on the server. Wraps the LLM so each finished reply is saved too.
  * Every read tolerates missing, corrupt or old-format data.
  */
-export function createLocalChat(llm: ChatLLM, store: KeyValueStore): { llm: ChatLLM; storage: ChatStorage } {
+export function createLocalChat(
+  llm: ChatLLM,
+  store: KeyValueStore,
+  /** Called when a finished answer was recorded, with the key to rate it by. */
+  onRecorded?: (answerKey: string, traceId: string) => void,
+): { llm: ChatLLM; storage: ChatStorage } {
   const readArray = (key: string): unknown[] => {
     try {
       const value: unknown = JSON.parse(store.getItem(key) ?? "[]");
@@ -77,6 +83,7 @@ export function createLocalChat(llm: ChatLLM, store: KeyValueStore): { llm: Chat
     const response = await llm.send(params);
     if (!response.ok || !response.body) return response;
 
+    const traceId = response.headers.get("x-trace-id"); // TRACE_HEADER, named here to keep server code out of the browser
     const [forChat, forStorage] = response.body.tee();
     const reply = new Map<string, Message>();
     const keep = (message: Message) => reply.set(message.id, message);
@@ -87,7 +94,12 @@ export function createLocalChat(llm: ChatLLM, store: KeyValueStore): { llm: Chat
       adapter: llm.streamProtocol,
     })
       .catch(() => {})
-      .finally(() => write(messagesKey(params.threadId), [...params.messages, ...reply.values()]));
+      .finally(() => {
+        const messages = [...params.messages, ...reply.values()];
+        write(messagesKey(params.threadId), messages);
+        const key = traceId && latestAnswerKey(messages);
+        if (key) onRecorded?.(key, traceId);
+      });
 
     return new Response(forChat, response);
   };

@@ -6,11 +6,12 @@ type Limiter = { limit(key: string): Promise<{ success: boolean; reset: number }
 export type Limiters = { ip: Limiter; global: Limiter };
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number; scope: "ip" | "global" };
 
-export type LimiterKind = "chat" | "suggest";
+export type LimiterKind = "chat" | "suggest" | "feedback";
 
 const LIMITS: Record<LimiterKind, { prefix: string; perIpPerHour: number; globalPerDay: number }> = {
   chat: { prefix: "ai-data-chat", perIpPerHour: config.RATE_PER_IP_PER_HOUR, globalPerDay: config.RATE_GLOBAL_PER_DAY },
   suggest: { prefix: "ai-data-chat:suggest", perIpPerHour: config.SUGGEST_PER_IP_PER_HOUR, globalPerDay: config.SUGGEST_GLOBAL_PER_DAY },
+  feedback: { prefix: "ai-data-chat:feedback", perIpPerHour: config.FEEDBACK_PER_IP_PER_HOUR, globalPerDay: config.FEEDBACK_GLOBAL_PER_DAY },
 };
 
 const cached = new Map<LimiterKind, Limiters | null>();
@@ -18,7 +19,7 @@ let warned = false;
 
 /**
  * Upstash-backed limiters (spec §8), or null when Upstash isn't configured
- * (local dev). Questions and follow-up suggestions are counted separately.
+ * (local dev). Questions, follow-up suggestions and ratings are counted separately.
  */
 export function getLimiters(kind: LimiterKind = "chat"): Limiters | null {
   if (cached.has(kind)) return cached.get(kind)!;

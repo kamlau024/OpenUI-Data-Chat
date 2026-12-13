@@ -19,6 +19,9 @@ export const config = {
   SUGGEST_MAX_OUTPUT_TOKENS: 300,
   SUGGEST_PER_IP_PER_HOUR: 120,
   SUGGEST_GLOBAL_PER_DAY: 1500,
+  /** Thumbs up/down under an answer. */
+  FEEDBACK_PER_IP_PER_HOUR: 120,
+  FEEDBACK_GLOBAL_PER_DAY: 1500,
   MAX_OUTPUT_TOKENS: 2000,
   /** What is kept about each answer for the evals (lib/observability/record.ts). */
   RECORD_MAX_ROWS: 50,

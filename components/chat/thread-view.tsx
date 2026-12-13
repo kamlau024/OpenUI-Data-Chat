@@ -1,23 +1,36 @@
 "use client";
 
 import { useThread, type Message } from "@openuidev/react-headless";
-import { useMemo } from "react";
-import AIChat, { type ChatMessage } from "@/components/kokonutui/ai-chat";
-import { chatStatus, errorText, followUpTarget, groupAnswers, retryPlan, toCsv } from "@/lib/client/chat-view";
+import { useMemo, useSyncExternalStore } from "react";
+import AIChat, { type ChatMessage, type Feedback } from "@/components/kokonutui/ai-chat";
+import { type Answer, answerKey, chatStatus, errorText, followUpTarget, groupAnswers, questionBefore, retryPlan, toCsv } from "@/lib/client/chat-view";
 import type { PromptHistory } from "@/lib/client/prompt-history";
+import { type Ratings, sendRating } from "@/lib/client/ratings";
 import type { SuggestionCache } from "@/lib/client/suggestions";
 import { AnswerBody } from "./answer-body";
 import { EmptyState } from "./empty-state";
 import { FollowUpPills } from "./follow-up-pills";
+import { RecordingNotice } from "./recording-notice";
 import { useSelection } from "./selection";
 import { useFollowUps } from "./use-follow-ups";
 
 const textOf = (m: Message) => (typeof m.content === "string" ? m.content : "");
 
-export function ThreadView({ promptHistory, suggestionCache }: { promptHistory: PromptHistory; suggestionCache: SuggestionCache }) {
+export function ThreadView({
+  promptHistory,
+  ratings,
+  recording,
+  suggestionCache,
+}: {
+  promptHistory: PromptHistory;
+  ratings: Ratings;
+  recording: boolean;
+  suggestionCache: SuggestionCache;
+}) {
   const { messages, isRunning, threadError, executingToolCallIds, processMessage, cancelMessage, deleteMessage } =
     useThread();
   const { selectedId, select } = useSelection();
+  useSyncExternalStore(ratings.subscribe, ratings.version);
 
   const send = (text: string) => {
     if (isRunning || !text.trim()) return;
@@ -30,12 +43,21 @@ export function ThreadView({ promptHistory, suggestionCache }: { promptHistory: 
   const answers = useMemo(() => groupAnswers(messages, executingToolCallIds), [messages, executingToolCallIds]);
   const byId = new Map(answers.map((a) => [a.id, a]));
 
+  const keyOf = (a: Answer) => answerKey(questionBefore(messages, a), a.content);
+
   const chatMessages: ChatMessage[] = messages.flatMap((m): ChatMessage[] => {
     if (m.role === "user") return [{ id: m.id, role: "user", text: textOf(m) }];
     const answer = byId.get(m.id);
     if (!answer) return []; // tool results and later steps of a grouped answer
     const last = answer.queries.findLast((q) => q.view?.kind === "result")?.view;
-    return [{ id: answer.id, role: "assistant", text: answer.content, copyText: last?.kind === "result" ? toCsv(last) : "" }];
+    const recorded = ratings.get(keyOf(answer));
+    return [{
+      id: answer.id,
+      role: "assistant",
+      text: answer.content,
+      copyText: last?.kind === "result" ? toCsv(last) : "",
+      rating: recorded ? recorded.value : false, // no thumbs under an answer that wasn't recorded
+    }];
   });
 
   const followUps = useFollowUps(followUpTarget(messages, { isRunning, hasError: Boolean(threadError) }), suggestionCache);
@@ -47,26 +69,40 @@ export function ThreadView({ promptHistory, suggestionCache }: { promptHistory: 
     send(plan.question);
   };
 
-  if (messages.length === 0 && !isRunning) return <EmptyState getPrompts={promptHistory.list} onSend={send} />;
+  const rate = (id: string, value: Feedback) => {
+    const answer = byId.get(id);
+    if (!answer) return;
+    ratings.rate(keyOf(answer), value);
+    const rating = ratings.get(keyOf(answer));
+    if (rating) void sendRating(rating);
+  };
+
+  if (messages.length === 0 && !isRunning) {
+    return <EmptyState getPrompts={promptHistory.list} onSend={send} recording={recording} />;
+  }
 
   const latestAnswer = chatMessages.findLast((m) => m.role === "assistant")?.id ?? null;
 
   return (
-    <AIChat
-      aboveComposer={<FollowUpPills onPick={send} suggestions={followUps} />}
-      className="mx-auto h-full max-w-3xl"
-      errorText={errorText(threadError)}
-      getPrompts={promptHistory.list}
-      messages={chatMessages}
-      onRetry={retry}
-      onSelect={(id) => select(id)}
-      onSend={send}
-      onStop={cancelMessage}
-      placeholder="Ask about the data…"
-      renderReply={(m, streaming) => <AnswerBody content={m.text} queries={byId.get(m.id)?.queries ?? []} streaming={streaming} />}
-      selectedId={selectedId ?? latestAnswer}
-      status={chatStatus({ isRunning, messages, hasError: Boolean(threadError) })}
-      thinkingLabel="Querying the data…"
-    />
+    <div className="flex h-full flex-col">
+      <AIChat
+        aboveComposer={<FollowUpPills onPick={send} suggestions={followUps} />}
+        className="mx-auto min-h-0 max-w-3xl flex-1"
+        errorText={errorText(threadError)}
+        getPrompts={promptHistory.list}
+        messages={chatMessages}
+        onFeedback={rate}
+        onRetry={retry}
+        onSelect={(id) => select(id)}
+        onSend={send}
+        onStop={cancelMessage}
+        placeholder="Ask about the data…"
+        renderReply={(m, streaming) => <AnswerBody content={m.text} queries={byId.get(m.id)?.queries ?? []} streaming={streaming} />}
+        selectedId={selectedId ?? latestAnswer}
+        status={chatStatus({ isRunning, messages, hasError: Boolean(threadError) })}
+        thinkingLabel="Querying the data…"
+      />
+      {recording ? <RecordingNotice /> : null}
+    </div>
   );
 }
