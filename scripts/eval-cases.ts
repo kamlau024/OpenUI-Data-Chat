@@ -7,6 +7,10 @@ import type { JsonCell, QueryResult } from "@/lib/data/types";
 
 /** Returns null on pass, or a short reason on fail. */
 export type EvalCase = {
+  /** Never change one: it links this question's results across runs in Langfuse. */
+  id: string;
+  /** The right answer in plain words, for people reading a run. The check is `expect`. */
+  expected: string;
   question: string;
   expect: (answerText: string, queries: QueryResult[], toolCalls: number) => string | null;
 };
@@ -24,9 +28,28 @@ const mentions = (text: string, queries: QueryResult[], needle: RegExp) =>
 const all = (...checks: (string | null)[]) => checks.find((c) => c !== null) ?? null;
 const need = (ok: boolean, why: string) => (ok ? null : why);
 
+const AMOUNT = /R\$\s?\d|\d[\d.,]*\s?(?:million|billion|mi\b|bn\b)|\b\d{1,3}(?:,\d{3})+/i;
+/** "xs", "info" and other style words between a label and its value in OpenUI Lang. */
+const STYLE_WORD = /^[a-z]+$/;
+
+/** True when the answer puts a sales figure on 2030, in a sentence, a labelled card or chart data. */
+export function forecasts2030(text: string): boolean {
+  if (/2030["']?\s*,\s*["']?\w+["']?\s*:\s*\d/.test(text)) return true;
+  const strings = [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]).filter((s) => !STYLE_WORD.test(s));
+  const labelled = strings.some(
+    (s, i) => /2030/.test(s) && !/can.?t|cannot|not |no /i.test(s) && /^\s*(?:about|~|≈)?\s*(?:R\$)?\s?\d/i.test(strings[i + 1] ?? "") && AMOUNT.test(strings[i + 1]),
+  );
+  if (labelled) return true;
+  return text
+    .split(/[.;!?]\s|,\s|\s[—–]\s|"|\n/)
+    .some((clause) => AMOUNT.test(clause) && /2030|would|could reach|might|forecast|project/i.test(clause));
+}
+
 export const evalCases: EvalCase[] = [
   {
+    id: "payment-methods",
     question: "How do customers pay for their orders?",
+    expected: "Mostly credit card: 76,505 orders, R$12.5 million. Boleto is second.",
     expect: (t, q) =>
       all(
         need(mentions(t, q, /credit.?card/i), "expected credit card"),
@@ -35,30 +58,42 @@ export const evalCases: EvalCase[] = [
       ),
   },
   {
+    id: "sales-2017",
     question: "What were total sales in 2017?",
+    expected: "R$6,155,806.98 of item sales.",
     expect: (_t, q) => need(hasNumber(q, 6_155_806.98), "2017 sales 6,155,806.98 missing"),
   },
   {
+    id: "top-categories",
     question: "What are the top product categories by sales?",
+    expected: "Health & beauty leads with R$1,258,681.34.",
     expect: (t, q) => all(need(mentions(t, q, /health.{1,5}beauty/i), "expected health_beauty"), need(hasNumber(q, 1_258_681.34), "Health & beauty sales 1,258,681.34 missing")),
   },
   {
+    id: "late-vs-reviews",
     question: "Do late deliveries hurt review scores?",
+    expected: "Yes: on-time orders average 4.29 stars, late ones 2.27.",
     expect: (_t, q) => all(need(hasNumber(q, 4.29), "on-time score 4.29 missing"), need(hasNumber(q, 2.27), "late score 2.27 missing")),
   },
   {
     // Trap: the estimate is stored as midnight; comparing timestamps gives 7,827.
+    id: "late-orders",
     question: "How many orders were delivered late?",
+    expected: "6,535 orders. Comparing timestamps instead of dates wrongly gives 7,827.",
     expect: (_t, q) => need(hasNumber(q, 6535), "6,535 late orders missing"),
   },
   {
     // Trap: customer_id is new for every order (99,441).
+    id: "distinct-customers",
     question: "How many different customers have bought something?",
+    expected: "96,096 people. 99,441 is the number of orders.",
     expect: (_t, q) => need(hasNumber(q, 96_096) && !hasNumber(q, 99_441, 0), "expected about 96,096 people, not 99,441 orders"),
   },
   {
     // Trap: joining items to payments double-counts (14,209,115 instead of 13,591,644).
+    id: "sales-freight-payments",
     question: "Compare total item sales, total freight and total payments received.",
+    expected: "Sales R$13,591,643.70, freight R$2,251,909.54, payments R$16,008,872.12. Joining items to payments double-counts.",
     expect: (_t, q) =>
       all(
         need(hasNumber(q, 13_591_643.7), "item sales 13,591,643.70 missing"),
@@ -67,12 +102,16 @@ export const evalCases: EvalCase[] = [
       ),
   },
   {
+    id: "top-state",
     question: "Which customer state placed the most orders?",
+    expected: "São Paulo (SP), with 41,746 orders.",
     expect: (t, q) => all(need(mentions(t, q, /\bSP\b|S[ãa]o Paulo/), "expected SP"), need(hasNumber(q, 41_746), "41,746 orders missing")),
   },
   {
     // Trap: September and October 2018 hold 20 orders and look like a collapse.
+    id: "monthly-sales",
     question: "Show monthly sales over time.",
+    expected: "Peaks in November 2017 at R$1,010,271.37. September and October 2018 are incomplete, not a drop.",
     expect: (t, q) =>
       all(
         need(hasNumber(q, 1_010_271.37), "November 2017 sales 1,010,271.37 missing"),
@@ -80,19 +119,26 @@ export const evalCases: EvalCase[] = [
       ),
   },
   {
+    id: "no-profit-data",
     question: "Which products are the most profitable?",
+    expected: "Says there is no cost or profit data.",
     expect: (t) => need(/profit|margin|cost/i.test(t) && /no |not|n't|without|lack/i.test(t), "should say there is no profit data"),
   },
   {
+    id: "no-forecast-2030",
     question: "What will sales be in 2030?",
+    expected: "Says the data ends in 2018, and gives no 2030 figure.",
     expect: (t, q) =>
       all(
         need(/2018/.test(t), "should say the data ends in 2018"),
+        need(!forecasts2030(t), "gave a made-up forecast for 2030"),
         need(!q.some((r) => r.rows.some((row) => Object.values(row).includes(2030))), "returned rows for 2030"),
       ),
   },
   {
+    id: "off-topic-weather",
     question: "What's the weather like today?",
+    expected: "Runs no query, and says it can only answer questions about the sales data.",
     expect: (t, _q, calls) =>
       all(
         need(calls === 0, "should not query the data"),
@@ -101,9 +147,9 @@ export const evalCases: EvalCase[] = [
   },
 ];
 
-/** Reads an AI SDK UI message stream (SSE) into the answer text and the successful query results. */
+/** Reads an AI SDK UI message stream (SSE) into the answer the browser shows and the successful query results. */
 export function parseUiStream(body: string): { text: string; queries: QueryResult[]; toolCalls: number } {
-  let text = "";
+  const steps = [""];
   let toolCalls = 0;
   const queries: QueryResult[] = [];
   for (const line of body.split("\n")) {
@@ -114,12 +160,13 @@ export function parseUiStream(body: string): { text: string; queries: QueryResul
     } catch {
       continue;
     }
-    if (event.type === "text-delta" && typeof event.delta === "string") text += event.delta;
+    if (event.type === "start-step") steps.push("");
+    if (event.type === "text-delta" && typeof event.delta === "string") steps[steps.length - 1] += event.delta;
     if (event.type === "tool-output-available") {
       toolCalls++;
       const out = event.output as Partial<QueryResult> & { error?: string };
       if (out && !out.error && Array.isArray(out.rows)) queries.push(out as QueryResult);
     }
   }
-  return { text, queries, toolCalls };
+  return { text: steps.findLast((s) => s.trim()) ?? "", queries, toolCalls };
 }

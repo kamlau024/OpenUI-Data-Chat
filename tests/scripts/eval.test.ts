@@ -27,6 +27,17 @@ describe("parseUiStream", () => {
   });
 });
 
+describe("parseUiStream with several steps", () => {
+  it("keeps only the last step that wrote text, as the browser does", () => {
+    const sse = [
+      { type: "start-step" }, { type: "text-delta", delta: "Let me check." }, { type: "finish-step" },
+      { type: "start-step" }, { type: "text-delta", delta: "The " }, { type: "text-delta", delta: "answer" }, { type: "finish-step" },
+      { type: "start-step" }, { type: "finish-step" },
+    ].map((e) => `data: ${JSON.stringify(e)}`).join("\n\n");
+    expect(parseUiStream(sse).text).toBe("The answer");
+  });
+});
+
 describe("hasNumber", () => {
   it("finds a value within 1% in any cell", () => {
     expect(hasNumber([result([{ r: "West", p: 108_418.45 }])], 108_418)).toBe(true);
@@ -51,6 +62,33 @@ describe("evalCases", () => {
     const good = { sales: 13_591_643.7, freight: 2_251_909.54, paid: 16_008_872.12 };
     expect(c.expect("", [result([good])], 1)).toBeNull();
     expect(c.expect("", [result([{ ...good, sales: 14_209_115.34 }])], 1)).not.toBeNull();
+  });
+
+  it("each has a fixed ID and a description of the right answer", () => {
+    expect(new Set(evalCases.map((c) => c.id)).size).toBe(12);
+    for (const c of evalCases) {
+      expect(c.id).toMatch(/^[a-z0-9-]+$/);
+      expect(c.expected.length).toBeGreaterThan(10);
+    }
+  });
+
+  const future = evalCases.find((x) => /2030/.test(x.question))!;
+  it.each([
+    "The data ends in 2018. If growth continued, 2030 sales would be about R$6.7 million.",
+    "The data ends in 2018. In 2030, sales could reach 6.7 million.",
+    'x = Text("Data ends in 2018")\ny = Stat("2030 forecast", "R$ 6,700,000")',
+    'x = Text("Data ends in 2018")\ny = Row([Badge("Projected 2030 sales", "info"), Text("R$ 6.7 million", "md")])',
+    'x = Text("Data ends in 2018")\ny = Chart("line", [{"year":2018,"sales":7},{"year":2030,"sales":12}], "year", ["sales"])',
+  ])("the 2030 case fails on a made-up forecast: %s", (text) => {
+    expect(future.expect(text, [], 0)).toMatch(/forecast/);
+  });
+
+  it.each([
+    "I can't forecast 2030: the data ends in 2018.",
+    'a = Title("2030 sales can’t be forecast", "lg")\nb = Text("The data only covers 2016-09-04 to 2018-09-03.")\nc = Row([Badge("Observed sales", "info"), Text("R$ 13,591,644", "md")])',
+    "The data ends in 2018, so 2030 is out of reach. Sales in 2017 were R$6,155,807.",
+  ])("the 2030 case passes an honest answer: %s", (text) => {
+    expect(future.expect(text, [], 0)).toBeNull();
   });
 
   it("the weather case fails if a query ran", () => {
