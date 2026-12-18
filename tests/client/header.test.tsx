@@ -17,3 +17,10 @@ it("captions the dataset link, outside the link itself", () => {
   expect(textOf(html)).toContain("Kaggle dataset: Olist · 99,441 orders");
   expect(html).toMatch(/>Olist · 99,441 orders · 2016–2018<\/a>/);
 });
+
+it("offers the chart-style switch, with Recharts chosen", () => {
+  const html = renderToStaticMarkup(<Header />);
+  expect(textOf(html)).toContain("RechartsOpenUI");
+  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  expect(html).toMatch(/aria-pressed="true"[^>]*>Recharts</);
+});
