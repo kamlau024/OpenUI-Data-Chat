@@ -35,7 +35,7 @@ export function Drawer({
         aria-label={label}
         aria-modal="true"
         className={cn(
-          "absolute top-0 bottom-0 flex w-[85vw] max-w-[320px] flex-col overflow-y-auto bg-zinc-50 shadow-xl transition-transform duration-200 dark:bg-zinc-900",
+          "absolute top-0 bottom-0 flex w-[85vw] max-w-[380px] flex-col overflow-y-auto bg-zinc-50 shadow-xl transition-transform duration-200 dark:bg-zinc-900",
           side === "left" ? "left-0" : "right-0",
           open ? "translate-x-0" : side === "left" ? "-translate-x-full" : "translate-x-full"
         )}

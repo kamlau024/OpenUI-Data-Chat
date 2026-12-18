@@ -44,13 +44,13 @@ export function AppShell({ recording }: { recording: boolean }) {
             <div className="flex h-dvh flex-col bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
               <Header onToggleInspect={() => setDrawer("inspect")} onToggleSidebar={() => setDrawer("chats")} />
               <div className="flex min-h-0 flex-1">
-                <aside className="hidden w-[200px] shrink-0 border-zinc-100 border-r bg-zinc-50 md:block dark:border-zinc-800 dark:bg-zinc-900">
+                <aside className="hidden w-[200px] shrink-0 2xl:w-[260px] border-zinc-100 border-r bg-zinc-50 md:block dark:border-zinc-800 dark:bg-zinc-900">
                   <Sidebar />
                 </aside>
                 <main className="min-w-0 flex-1 px-3 sm:px-4">
                   <ThreadView promptHistory={promptHistory} ratings={ratings} recording={recording} suggestionCache={suggestionCache} />
                 </main>
-                <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-zinc-100 border-l bg-zinc-50 lg:block dark:border-zinc-800 dark:bg-zinc-900">
+                <aside className="hidden w-[300px] shrink-0 2xl:w-[400px] overflow-y-auto border-zinc-100 border-l bg-zinc-50 lg:block dark:border-zinc-800 dark:bg-zinc-900">
                   <InspectPanel />
                 </aside>
               </div>
