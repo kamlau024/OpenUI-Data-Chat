@@ -1,7 +1,7 @@
 "use client";
 
 import { useSystemThemeMode } from "@openuidev/react-ui";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -65,14 +65,15 @@ function paletteFor(mode: "light" | "dark"): Palette {
   };
 }
 
-/** Animate the first drawing only: a resize or a style switch shouldn't replay it. */
-function useFirstDrawAnimation(): boolean {
+/**
+ * Animate the first drawing only: a resize or a style switch shouldn't replay it.
+ * Animation is switched off when the first one ends, never part-way: Recharts
+ * holds pie labels back until it hears the end, so cutting it short hides them.
+ */
+function useFirstDrawAnimation(): { animate: boolean; onAnimationEnd: () => void } {
   const [animate, setAnimate] = useState(true);
-  useEffect(() => {
-    const timer = setTimeout(() => setAnimate(false), ANIMATION_MS + 200);
-    return () => clearTimeout(timer);
-  }, []);
-  return animate;
+  const onAnimationEnd = useCallback(() => setAnimate(false), []);
+  return { animate, onAnimationEnd };
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -130,13 +131,15 @@ function HoverCard({
 export function RechartsChart({ type, rows, category, series, format, stacked, height, size }: RechartsChartProps) {
   const mode = useSystemThemeMode();
   const palette = paletteFor(mode === "dark" ? "dark" : "light");
-  const animate = useFirstDrawAnimation();
+  const { animate, onAnimationEnd } = useFirstDrawAnimation();
   const gradientId = `chart-${useId().replace(/:/g, "")}`;
   if (!rows.length || !category || !series.length) return null;
 
   const plotHeight = size?.height ?? (typeof height === "number" && height > 0 ? height : DEFAULT_HEIGHT);
   const axisTick = { fill: palette.muted, fontSize: 12 };
   const short = (v: unknown) => formatShort(num(v), format);
+  // Wide enough that "R$ 1.26M" stays on one line; Recharts wraps tick text that doesn't fit.
+  const valueAxisWidth = format === "currency" ? 80 : 56;
   const colour = (i: number) => palette.series[i % palette.series.length];
   const singleTotal = series.length === 1 ? rows.reduce((sum, r) => sum + num(r[series[0]]), 0) : 0;
   const tooltip = (total: number | null) => (
@@ -160,12 +163,15 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
   if (type === "pie" || type === "donut") {
     const key = series[0];
     const total = singleTotal;
-    const sliceLabel = ({ value }: { value?: unknown }) => {
-      if (format === "percent") {
-        const share = shareOf(num(value), total);
-        return share === null ? "" : formatShort(share, "percent");
-      }
-      return short(value);
+    // A label must be an SVG <text>; slivers under 4% get none so labels don't pile up.
+    const sliceLabel = ({ x, y, textAnchor, value, percent }: { x?: number; y?: number; textAnchor?: string; value?: unknown; percent?: number }) => {
+      if (x === undefined || y === undefined || (percent ?? 0) < 0.04) return null;
+      const text = format === "percent" ? formatShort(percent ?? 0, "percent") : short(value);
+      return (
+        <text dominantBaseline="central" fill={palette.muted} fontSize={12} textAnchor={textAnchor as "start" | "middle" | "end"} x={x} y={y}>
+          {text}
+        </text>
+      );
     };
     return fit(
       <PieChart>
@@ -175,6 +181,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
           dataKey={key}
           innerRadius={type === "donut" ? "55%" : 0}
           isAnimationActive={animate}
+          onAnimationEnd={onAnimationEnd}
           label={sliceLabel}
           labelLine={false}
           nameKey={category}
@@ -197,11 +204,12 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
       <ScatterChart margin={{ top: 12, right: 16, bottom: 8, left: 8 }}>
         <CartesianGrid stroke={palette.grid} strokeDasharray="3 4" />
         <XAxis axisLine={false} dataKey={category} name={category} tick={axisTick} tickLine={false} type="number" />
-        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} type="number" width={64} />
+        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} type="number" width={valueAxisWidth} />
         {tooltip(null)}
         {legend}
         {series.map((key, i) => (
-          <Scatter animationDuration={ANIMATION_MS} data={rows} dataKey={key} fill={colour(i)} isAnimationActive={animate} key={key} name={key} />
+          <Scatter animationDuration={ANIMATION_MS} data={rows} dataKey={key} fill={colour(i)} isAnimationActive={animate}
+          onAnimationEnd={onAnimationEnd} key={key} name={key} />
         ))}
       </ScatterChart>,
     );
@@ -224,7 +232,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
         ) : null}
         <CartesianGrid stroke={palette.grid} strokeDasharray="3 4" vertical={false} />
         <XAxis axisLine={false} dataKey={category} minTickGap={16} tick={axisTick} tickLine={false} />
-        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} width={64} />
+        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} width={valueAxisWidth} />
         {tooltip(null)}
         {legend}
         {series.map((key, i) =>
@@ -235,6 +243,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
               dataKey={key}
               dot={dots ? { r: 2.5, fill: colour(i), strokeWidth: 0 } : false}
               isAnimationActive={animate}
+          onAnimationEnd={onAnimationEnd}
               key={key}
               stroke={colour(i)}
               strokeWidth={2.5}
@@ -246,6 +255,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
               dataKey={key}
               fill={`url(#${gradientId}-${i})`}
               isAnimationActive={animate}
+          onAnimationEnd={onAnimationEnd}
               key={key}
               stackId={stacked ? "stack" : undefined}
               stroke={colour(i)}
@@ -296,13 +306,13 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
             tick={{ ...axisTick, fill: palette.ink }}
             tickLine={false}
             type="category"
-            width={Math.min(220, longest * 7 + 16)}
+            width={Math.min(130, longest * 7 + 16)} // long names wrap; a wider column squeezes the bars on phones
           />
         </>
       ) : (
         <>
           <XAxis axisLine={false} dataKey={category} interval={0} tick={axisTick} tickLine={false} />
-          <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} width={64} />
+          <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} width={valueAxisWidth} />
         </>
       )}
       {tooltip(single && singleTotal > 0 ? singleTotal : null)}
@@ -321,6 +331,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
           dataKey={key}
           fill={colour(i)}
           isAnimationActive={animate}
+          onAnimationEnd={onAnimationEnd}
           key={key}
           maxBarSize={horizontal ? 24 : 48}
           radius={stacked && i < series.length - 1 ? 0 : radius}

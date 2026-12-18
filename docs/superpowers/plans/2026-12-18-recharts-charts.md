@@ -1,6 +1,6 @@
 ---
 title: OpenUIDataChat — Recharts charts implementation plan
-status: draft
+status: implemented
 date: 2026-12-18
 claude_sessions:
   - "2026-12-18 · OpenUI Data Chat · claude://claude.ai/epitaxy/local_b5e116d0-6f63-4bae-b74e-e1508ee75dc7"
