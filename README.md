@@ -31,7 +31,7 @@ rows = [["Health & beauty", "R$ 1,258,681.34"], ["Watches & gifts", "R$ 1,205,00
 
 The layout comes first and the details fill in line by line, which is why the page takes shape before the answer is finished.
 
-![Clicking a starter question streams in a chart](docs/demo.gif)
+![Asking for a sales dashboard by product category and state: the model runs its queries, then the dashboard builds up with two trend charts and two ranking tables](docs/demo.gif)
 
 ### Why a chat
 
@@ -52,7 +52,20 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 - **Prompt history.** Press the up arrow in the input to walk back through your earlier prompts, and the down arrow to come forward again.
 - **Every answer can be checked.** The "How this was answered" panel shows each query's SQL, row count, timing and raw result rows.
 - **Charts drawn with [Recharts](https://recharts.org).** The model still writes OpenUI's `Chart`, with one extra format, `"currency"`, for money. The app draws it with Recharts in its own style: the leading bar highlighted, an average line, and money shown as R$ 1.26M. For now a **Charts: Recharts | OpenUI** switch in the header lets you compare it with OpenUI's own chart. Each thumbs-up or thumbs-down records which style you saw. The switch is temporary and will go once the Recharts version has proved itself.
-- **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting, and on phones the side panels open as drawers.
+- **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting. On large screens (1536px and wider) the chat column and side panels grow to use the space, and on phones the side panels open as drawers.
+
+## What's new in v1.0.0.4
+
+This release brings in two pull requests ([#3](https://github.com/kamlau024/OpenUI-Data-Chat/pull/3) and [#4](https://github.com/kamlau024/OpenUI-Data-Chat/pull/4)).
+
+- **Charts drawn with Recharts.** Bars highlight the leader and show an average line, horizontal bars take over when names are long or there are many of them, and pie slices are labelled with their share. A **Charts: Recharts | OpenUI** switch in the header (in the Chats drawer on phones) lets you compare the two styles, and your choice is remembered in this browser. Ratings record which style you saw.
+- **Money in charts.** `Chart` takes a new format, `"currency"`, so axes and labels read R$ 1.26M and hover cards R$ 1,258,681.
+- **Trends per state or category.** The model charts the top 5 groups, one line each, from a single pivoted query, instead of handing back rows the chart can't use.
+- **Dashboards finish.** A request for a full dashboard used to run out of room halfway: the layout arrived but the data didn't, leaving empty cards. Answers now have more room, the model keeps dashboards to four charts or tables with rounded numbers, and the last step is always kept for writing.
+- **No blank answers.** If the model replies in plain sentences instead of OpenUI Lang, the sentences are shown instead of nothing.
+- **Chats don't get stuck.** A saved tool call with an unexpected name used to make every later question in that chat fail. It is now dropped (and logged) instead.
+- **More room on wide screens.** The chat column and both side panels are wider at 1536px and up.
+- **Evals.** Two new cases: monthly sales per state, and the full dashboard, which fails if any chart or table is missing its data.
 
 ## Architecture
 
@@ -67,7 +80,7 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 
 1. The browser posts the chat to `/api/chat`.
 2. The route checks input size and the rate limit, then calls the model with the OpenUI system prompt, a description of the tables and how they join, and the `run_query` tool.
-3. The model can call `run_query({ sql, purpose })`, and has at most 5 steps per answer, including the one that writes it. The results go back to the model and also stream to the browser.
+3. The model can call `run_query({ sql, purpose })`, and has at most 5 steps per answer. The last step can't call the tool, so there is always one left to write the answer. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
 4. The model writes its answer in OpenUI Lang, and the browser renders it as it arrives.
 
 | Path | What's there |
@@ -93,13 +106,13 @@ An open demo that runs model-written SQL needs several layers of protection:
 - **DuckDB checks the statement itself.** The query is parsed and must be exactly one `SELECT` statement. It runs wrapped in `LIMIT 201` with a 5-second timeout.
 - **DuckDB is locked down.** The tables load from Parquet into memory with a 512 MB memory cap, 2 threads and no spilling to disk. Then `enable_external_access=false` and `lock_configuration=true` stop any query from reading files or URLs or changing settings.
 - **Input limits.** Questions are capped at 1,000 characters, and the history is checked, trimmed to 20 messages and kept under a size cap.
-- **Cost limits.** Each IP gets 100 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (120 an hour per IP, 1,500 a day) and are cached in the browser per answer. Ratings have the same limits. Answers are capped at 2,000 output tokens. A monthly spending cap is set on the OpenAI project.
+- **Cost limits.** Each IP gets 100 questions an hour, and the whole site gets 500 a day (Upstash Redis). Follow-up suggestions have their own, cheaper limit (120 an hour per IP, 1,500 a day) and are cached in the browser per answer. Ratings have the same limits. Each answer step is capped at 6,000 output tokens. A monthly spending cap is set on the OpenAI project.
 
 ## Evals
 
 An answer can look right and still be wrong. Evals measure how often that happens, before a change ships (offline) and while people use the app (online). Results are kept in [Langfuse](https://langfuse.com), so runs can be compared over time.
 
-**Offline: `pnpm eval`** asks a running app 13 questions with known answers, several aimed at the traps in this data. It prints pass or fail for each, and with Langfuse keys it also saves the run with its model and code version. Run it against a local app: questions sent to the live site count as real visitor questions.
+**Offline: `pnpm eval`** asks a running app 15 questions with known answers, several aimed at the traps in this data. It prints pass or fail for each, and with Langfuse keys it also saves the run with its model and code version. Run it against a local app: questions sent to the live site count as real visitor questions.
 
 **Online:** each answer gets up to five scores.
 
@@ -156,7 +169,7 @@ Open http://localhost:3000. Rate limiting is skipped when the Upstash variables 
 | --- | --- |
 | `pnpm test` | Unit and route tests (Vitest) |
 | `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript |
-| `pnpm eval [url]` | Asks 13 questions with known answers against a running app and prints pass/fail |
+| `pnpm eval [url]` | Asks 15 questions with known answers against a running app and prints pass/fail |
 | `pnpm judge:sync` | Creates or updates the AI judge in Langfuse to match the code |
 | `pnpm eval:judge` | Tests the AI judge on 12 answers known to be right or wrong |
 | `pnpm exec playwright test` | Browser smoke test (uses your installed Chrome; skipped without `OPENAI_API_KEY`) |
