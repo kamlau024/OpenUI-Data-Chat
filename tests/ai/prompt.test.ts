@@ -64,4 +64,19 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toMatch(/Never write placeholder values/);
     expect(prompt).toMatch(/Results from earlier turns are samples/);
   });
+
+  it("steers the SQL away from what fails here, and keeps queries small and together", () => {
+    expect(prompt).toMatch(/one query per chart or table/i);
+    expect(prompt).toMatch(/in the same step/);
+    expect(prompt).toMatch(/never PIVOT/);
+    expect(prompt).toMatch(/JSON functions/);
+    expect(prompt).toMatch(/to_char/);
+    expect(prompt).toMatch(/initcap/);
+  });
+
+  it("says plainly when queries failed, instead of claiming no access", () => {
+    expect(prompt).toMatch(/fix it and run it again: you have several steps/);
+    expect(prompt).toMatch(/If your queries still fail after retrying/);
+    expect(prompt).toMatch(/never draw a chart or table with no data or guessed data/);
+  });
 });

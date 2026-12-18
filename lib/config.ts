@@ -7,7 +7,8 @@ export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
 export const config = {
   MAX_ROWS: 200,
   QUERY_TIMEOUT_MS: 5000,
-  MAX_TOOL_STEPS: 5,
+  /** The last one only writes the answer, so 5 are left for queries (a dashboard needs several, and a failed query uses one up). */
+  MAX_TOOL_STEPS: 6,
   MAX_MESSAGE_CHARS: 1000,
   MAX_HISTORY_MESSAGES: 20,
   HISTORY_TOOL_ROWS: 20,

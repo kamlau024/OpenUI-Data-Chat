@@ -29,7 +29,9 @@ const DO_NOT_QUERY_RULES = [
 const QUERY_RULES = [
   "Use the run_query tool to answer every other question about the data. Write one SELECT (or WITH … SELECT) statement per call; aggregate in SQL rather than fetching raw rows.",
   "Results are capped at 200 rows; if `truncated` is true, aggregate further instead of reasoning over partial rows.",
-  "If a query returns an error, read it, fix the SQL and try again.",
+  "Keep each query simple: one query per chart or table, never one big query for a whole dashboard. Run queries that don't depend on each other together, in the same step, since each step is limited. Pivot with SUM(CASE WHEN …) and never PIVOT. JSON functions, to_char and initcap aren't available here: format dates with strftime or date_trunc, and make names readable in your answer, not in SQL.",
+  "If a query returns an error, read it, fix it and run it again: you have several steps, so don't give up after one failed round.",
+  "If your queries still fail after retrying, say that the queries failed and suggest a simpler question. Never say you can't reach the data or the tool, and never draw a chart or table with no data or guessed data.",
   "Only the tables listed below exist. Use their column names exactly as written, and join only the tables the question needs.",
 ];
 

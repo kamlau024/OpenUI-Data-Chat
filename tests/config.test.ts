@@ -10,7 +10,7 @@ describe("config", () => {
     const { config } = await import("@/lib/config");
     expect(config.MAX_ROWS).toBe(200);
     expect(config.QUERY_TIMEOUT_MS).toBe(5000);
-    expect(config.MAX_TOOL_STEPS).toBe(5);
+    expect(config.MAX_TOOL_STEPS).toBe(6);
     expect(config.MAX_MESSAGE_CHARS).toBe(1000);
     expect(config.MAX_HISTORY_MESSAGES).toBe(20);
     expect(config.HISTORY_TOOL_ROWS).toBe(20);

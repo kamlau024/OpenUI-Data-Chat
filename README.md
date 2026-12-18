@@ -80,7 +80,7 @@ This release brings in two pull requests ([#3](https://github.com/kamlau024/Open
 
 1. The browser posts the chat to `/api/chat`.
 2. The route checks input size and the rate limit, then calls the model with the OpenUI system prompt, a description of the tables and how they join, and the `run_query` tool.
-3. The model can call `run_query({ sql, purpose })`, and has at most 5 steps per answer. The last step can't call the tool, so there is always one left to write the answer. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
+3. The model can call `run_query({ sql, purpose })`, and has at most 6 steps per answer. The last step can't call the tool, so there is always one left to write the answer. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
 4. The model writes its answer in OpenUI Lang, and the browser renders it as it arrives.
 
 | Path | What's there |

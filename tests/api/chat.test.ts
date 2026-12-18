@@ -83,8 +83,8 @@ describe("POST /api/chat", () => {
     await POST(post({ messages: [userMsg("build me a dashboard")] }));
     const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number }) => unknown };
     expect(opts.prepareStep({ stepNumber: 0 })).toBeUndefined();
-    expect(opts.prepareStep({ stepNumber: 3 })).toBeUndefined();
-    expect(opts.prepareStep({ stepNumber: 4 })).toEqual({ toolChoice: "none" });
+    expect(opts.prepareStep({ stepNumber: 4 })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 5 })).toEqual({ toolChoice: "none" });
   });
 });
 
