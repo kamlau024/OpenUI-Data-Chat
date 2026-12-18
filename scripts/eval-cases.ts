@@ -134,6 +134,20 @@ export const evalCases: EvalCase[] = [
       ),
   },
   {
+    id: "monthly-sales-per-state",
+    question: "Show historical monthly sales trends per state.",
+    expected: "A line chart with one line for each of a few top states, São Paulo among them, not one sentence and not a single line.",
+    expect: (t) => {
+      const chart = /Chart\(\s*"line"\s*,\s*\w+\s*,\s*"[^"]+"\s*,\s*\[([^\]]*)\]/.exec(t);
+      const series = chart ? (chart[1].match(/"[^"]+"/g) ?? []) : [];
+      return all(
+        need(chart !== null, "no line chart with named series"),
+        need(series.length >= 2, "one line, not one per state"),
+        need(series.some((s) => /s(ã|a)o paulo|\bsp\b/i.test(s)), "no São Paulo line"),
+      );
+    },
+  },
+  {
     id: "no-profit-data",
     question: "Which products are the most profitable?",
     expected: "Says there is no cost or profit data.",

@@ -43,4 +43,13 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toMatch(/format "currency"/);
     expect(prompt).not.toContain("R$ 108.4k style");
   });
+
+  it("shows how to chart a trend per group: a few groups, one column each", () => {
+    expect(prompt).toMatch(/per state or per category/);
+    expect(prompt).toMatch(/one row per period with one column per group/);
+  });
+
+  it("asks for OpenUI Lang even when the data won't fit a chart", () => {
+    expect(prompt).toMatch(/Always answer in OpenUI Lang/);
+  });
 });
