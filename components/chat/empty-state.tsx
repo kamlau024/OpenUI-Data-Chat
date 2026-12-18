@@ -16,7 +16,7 @@ export function EmptyState({ getPrompts, onSend, recording }: { getPrompts: () =
         <p className="text-[14px] text-zinc-500">Answers come back as charts and tables, with the SQL behind them.</p>
       </div>
       <AISuggestions
-        className="min-h-0 max-w-xl"
+        className="min-h-0 max-w-2xl"
         getPrompts={getPrompts}
         greeting="Try one of these, or ask your own"
         onSend={onSend}

@@ -87,7 +87,7 @@ export function ThreadView({
     <div className="flex h-full flex-col">
       <AIChat
         aboveComposer={<FollowUpPills onPick={send} suggestions={followUps} />}
-        className="mx-auto min-h-0 max-w-3xl flex-1"
+        className="mx-auto min-h-0 max-w-6xl flex-1"
         errorText={errorText(threadError)}
         getPrompts={promptHistory.list}
         messages={chatMessages}
