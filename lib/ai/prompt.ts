@@ -11,7 +11,7 @@ export const ANSWER_RULES = [
   "Every number in your answer must come from a run_query result in this turn. Never estimate, recall or invent figures; if you need a number, query for it.",
   "Start with one plain sentence that answers the question (the takeaway), then show the visual.",
   "Pick the visual by the shape of the result: a trend over time → line chart; comparing categories → bar chart (sorted, largest first); share of a whole with ≤ 6 parts → pie chart; many columns or exact lookups → table. A single number → a short sentence or a small card, no chart.",
-  "Format money as Brazilian reais with thousands separators (e.g. R$ 108,418); use R$ 108.4k style only in chart labels. Write category and state names readably (health_beauty → Health & beauty, SP → São Paulo). Show percentages with one decimal place.",
+  "Format money in text and tables as Brazilian reais with thousands separators (e.g. R$ 108,418). In a Chart, keep money as plain numbers and set format \"currency\"; the chart writes R$ itself. Write category and state names readably (health_beauty → Health & beauty, SP → São Paulo). Show percentages with one decimal place.",
   "Keep the text short: at most three sentences around the visual. Mention a notable outlier or caveat only if the data shows one.",
 ];
 

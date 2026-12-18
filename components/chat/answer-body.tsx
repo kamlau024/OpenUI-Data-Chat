@@ -1,6 +1,6 @@
 "use client";
 
-import { library } from "@openuidev/intelligent-ui-library";
+import { library } from "@/lib/ai/library";
 import { Renderer } from "@openuidev/react-lang";
 import AIToolCalls, { type ToolCallItem } from "@/components/kokonutui/ai-tool-calls";
 import AITextLoading from "@/components/kokonutui/ai-text-loading";

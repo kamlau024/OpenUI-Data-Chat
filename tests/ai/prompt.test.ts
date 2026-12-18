@@ -38,4 +38,9 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toContain("Chart");
     expect(prompt).not.toContain("openui:config");
   });
+
+  it("has charts take money as plain numbers marked currency, never as text", () => {
+    expect(prompt).toMatch(/format "currency"/);
+    expect(prompt).not.toContain("R$ 108.4k style");
+  });
 });
