@@ -83,6 +83,18 @@ describe("createRatingSender", () => {
     expect(fetcher).toHaveBeenCalledWith("/api/feedback", expect.objectContaining({ method: "POST" }));
   });
 
+  it("sends the chart style with the rating", () => {
+    const bodies: unknown[] = [];
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
+    });
+    const send = createRatingSender(fetcher as unknown as typeof fetch);
+    send({ traceId: id(1), value: "up" }, "openui");
+    send({ traceId: id(2), value: "down" });
+    expect(bodies).toEqual([{ traceId: id(1), value: "up", chartStyle: "openui" }, { traceId: id(2), value: "down" }]);
+  });
+
   it("swallows failures", async () => {
     const fetcher = vi.fn(async () => {
       throw new Error("offline");

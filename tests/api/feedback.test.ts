@@ -45,6 +45,21 @@ describe("POST /api/feedback", () => {
     expect(flushLangfuse).toHaveBeenCalled();
   });
 
+  it("saves the chart style with the score", async () => {
+    expect((await send({ traceId, value: "up", chartStyle: "recharts" })).status).toBe(204);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: "visitor_rating", value: 1, metadata: { chartStyle: "recharts" } }));
+  });
+
+  it("accepts a rating without a chart style", async () => {
+    expect((await send({ traceId, value: "down" })).status).toBe(204);
+    expect(create.mock.calls[0][0]).not.toHaveProperty("metadata");
+  });
+
+  it("rejects an unknown chart style", async () => {
+    expect((await send({ traceId, value: "up", chartStyle: "plotly" })).status).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("removes the score when the rating is taken back", async () => {
     expect((await send({ traceId, value: null })).status).toBe(204);
     expect(remove).toHaveBeenCalledWith(`${traceId}-visitor-rating`);
