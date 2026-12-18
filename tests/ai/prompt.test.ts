@@ -57,6 +57,11 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toMatch(/dashboard.*at most 4 charts or tables/i);
     expect(prompt).toMatch(/whole numbers/);
     expect(prompt).toMatch(/same numbers twice/);
-    expect(prompt).toMatch(/Only add a chart or table for data a query returned/);
+    expect(prompt).toMatch(/Only add a chart or table for data a query in this turn returned/);
+  });
+
+  it("forbids placeholder data and reusing earlier turns' results for charts", () => {
+    expect(prompt).toMatch(/Never write placeholder values/);
+    expect(prompt).toMatch(/Results from earlier turns are samples/);
   });
 });
