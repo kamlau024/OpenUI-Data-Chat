@@ -38,4 +38,25 @@ describe("buildSystemPrompt", async () => {
     expect(prompt).toContain("Chart");
     expect(prompt).not.toContain("openui:config");
   });
+
+  it("has charts take money as plain numbers marked currency, never as text", () => {
+    expect(prompt).toMatch(/format "currency"/);
+    expect(prompt).not.toContain("R$ 108.4k style");
+  });
+
+  it("shows how to chart a trend per group: a few groups, one column each", () => {
+    expect(prompt).toMatch(/per state or per category/);
+    expect(prompt).toMatch(/one row per period with one column per group/);
+  });
+
+  it("asks for OpenUI Lang even when the data won't fit a chart", () => {
+    expect(prompt).toMatch(/Always answer in OpenUI Lang/);
+  });
+
+  it("keeps a dashboard small enough to finish: few visuals, rounded numbers, no numbers twice", () => {
+    expect(prompt).toMatch(/dashboard.*at most 4 charts or tables/i);
+    expect(prompt).toMatch(/whole numbers/);
+    expect(prompt).toMatch(/same numbers twice/);
+    expect(prompt).toMatch(/Only add a chart or table for data a query returned/);
+  });
 });

@@ -46,9 +46,17 @@ describe("hasNumber", () => {
 });
 
 describe("evalCases", () => {
-  it("has thirteen cases, each with a question", () => {
-    expect(evalCases).toHaveLength(13);
+  it("has fifteen cases, each with a question", () => {
+    expect(evalCases).toHaveLength(15);
     for (const c of evalCases) expect(c.question.length).toBeGreaterThan(5);
+  });
+
+  it("the per-state trend passes a line chart with a line per state, and fails on prose or one line", () => {
+    const c = evalCases.find((x) => x.id === "monthly-sales-per-state")!;
+    const chart = 'root = Col([c])\nc = Chart("line", rows, "month", ["São Paulo", "Rio de Janeiro", "Minas Gerais"], "currency")';
+    expect(c.expect(chart, [], 1)).toBeNull();
+    expect(c.expect("Monthly sales rose strongly through 2018, with São Paulo leading every month.", [], 2)).not.toBeNull();
+    expect(c.expect('root = Col([c])\nc = Chart("line", rows, "month", ["sales"], "currency")', [], 1)).not.toBeNull();
   });
 
   it("the customer count fails when orders are counted instead of people", () => {
@@ -65,7 +73,7 @@ describe("evalCases", () => {
   });
 
   it("each has a fixed ID and a description of the right answer", () => {
-    expect(new Set(evalCases.map((c) => c.id)).size).toBe(13);
+    expect(new Set(evalCases.map((c) => c.id)).size).toBe(evalCases.length);
     for (const c of evalCases) {
       expect(c.id).toMatch(/^[a-z0-9-]+$/);
       expect(c.expected.length).toBeGreaterThan(10);

@@ -17,6 +17,13 @@ describe("executeRunQuery", () => {
     }
   });
 
+  it("trims float noise from numbers so the model doesn't copy it into answers", async () => {
+    const rows = [{ month: "2017-01-01", sales: 20002.17999999999, share: 0.075432123, avg: 4.2876543, orders: 12, big: 1253993.8600000001 }];
+    const ds = { runReadOnlyQuery: async () => ({ columns: Object.keys(rows[0]), rows, rowCount: 1, truncated: false, durationMs: 1 }) } as unknown as DataSource;
+    const out = await executeRunQuery(ds, { sql: "SELECT 1", purpose: "x" });
+    expect("error" in out ? null : out.rows[0]).toEqual({ month: "2017-01-01", sales: 20002.18, share: 0.07543, avg: 4.29, orders: 12, big: 1253993.86 });
+  });
+
   it("rejects unsafe SQL without touching the data source", async () => {
     const run = vi.fn();
     const ds = { dialect: "duckdb", getSchema: vi.fn(), runReadOnlyQuery: run } as unknown as DataSource;

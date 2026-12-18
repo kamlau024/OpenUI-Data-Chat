@@ -1,5 +1,6 @@
 import { PanelLeft, PanelRight } from "lucide-react";
 import { DATASET } from "@/lib/data/dataset";
+import { ChartStyleSwitch } from "./chart-style";
 import { Logo } from "./logo";
 
 function GithubMark({ className }: { className?: string }) {
@@ -28,6 +29,7 @@ export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?:
         </span>
       </div>
       <div className="flex items-center gap-3 text-[12px] text-zinc-500">
+        <ChartStyleSwitch className="hidden md:flex" />
         <span className="hidden sm:inline">
           Kaggle dataset:{" "}
           <a className="underline-offset-4 hover:text-zinc-900 hover:underline dark:hover:text-zinc-100" href={DATASET.url} rel="noreferrer" target="_blank" title="View the dataset on Kaggle">

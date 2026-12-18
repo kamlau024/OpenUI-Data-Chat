@@ -1,4 +1,5 @@
 import { STORAGE_PREFIX, type KeyValueStore } from "./threads-storage";
+import type { ChartStyle } from "./chart-style";
 
 const KEY = `${STORAGE_PREFIX}:ratings`;
 const MAX_ENTRIES = 200;
@@ -64,28 +65,29 @@ export function createRatingSender(fetcher: typeof fetch = (...args) => fetch(..
   const ratedAt = new Map<string, number>();
   const held = new Map<string, ReturnType<typeof setTimeout>>();
 
-  const post = (rating: Rating) =>
+  const post = (rating: Rating, chartStyle?: ChartStyle) =>
     void fetcher("/api/feedback", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(rating),
+      body: JSON.stringify(chartStyle ? { ...rating, chartStyle } : rating),
     }).catch(() => {});
 
-  return (rating: Rating): void => {
+  /** `chartStyle` records which chart style the answer was seen in, so the two styles can be compared. */
+  return (rating: Rating, chartStyle?: ChartStyle): void => {
     const { traceId, value } = rating;
     clearTimeout(held.get(traceId));
     held.delete(traceId);
     if (value !== null) {
       ratedAt.set(traceId, Date.now());
-      return post(rating);
+      return post(rating, chartStyle);
     }
     const wait = (ratedAt.get(traceId) ?? -Infinity) + SETTLE_MS - Date.now();
-    if (wait <= 0) return post(rating);
+    if (wait <= 0) return post(rating, chartStyle);
     held.set(
       traceId,
       setTimeout(() => {
         held.delete(traceId);
-        post(rating);
+        post(rating, chartStyle);
       }, wait),
     );
   };

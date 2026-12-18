@@ -7,6 +7,16 @@ import { validateSql } from "@/lib/sql/guard";
 export type RunQueryInput = { sql: string; purpose: string };
 export type RunQueryOutput = (QueryResult & { sql: string }) | { error: string; sql: string };
 
+/**
+ * Floats come back with noise (20002.17999999999). The model copies numbers
+ * into its answer as written, so noise costs output tokens and looks wrong.
+ * Two decimals from 1 up (money, averages); four significant digits below 1 (shares).
+ */
+function tidy<T>(value: T): T {
+  if (typeof value !== "number" || Number.isInteger(value) || !Number.isFinite(value)) return value;
+  return (Math.abs(value) >= 1 ? Math.round(value * 100) / 100 : Number(value.toPrecision(4))) as T;
+}
+
 /** Guard, then run. Never throws: errors go back to the AI as a result it can fix. */
 export async function executeRunQuery(ds: DataSource, { sql }: RunQueryInput): Promise<RunQueryOutput> {
   const checked = validateSql(sql);
@@ -16,7 +26,8 @@ export async function executeRunQuery(ds: DataSource, { sql }: RunQueryInput): P
       maxRows: config.MAX_ROWS,
       timeoutMs: config.QUERY_TIMEOUT_MS,
     });
-    return { ...result, sql: checked.sql };
+    const rows = result.rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, tidy(v)])));
+    return { ...result, rows, sql: checked.sql };
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err), sql: checked.sql };
   }

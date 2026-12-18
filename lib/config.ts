@@ -22,7 +22,8 @@ export const config = {
   /** Thumbs up/down under an answer. */
   FEEDBACK_PER_IP_PER_HOUR: 120,
   FEEDBACK_GLOBAL_PER_DAY: 1500,
-  MAX_OUTPUT_TOKENS: 2000,
+  /** Per step. A dashboard writes its layout first and its data last, so a cap that is too low cuts the data off and leaves empty cards. */
+  MAX_OUTPUT_TOKENS: 6000,
   /** What is kept about each answer for the evals (lib/observability/record.ts). */
   RECORD_MAX_ROWS: 50,
   RECORD_EARLIER_QUESTIONS: 3,

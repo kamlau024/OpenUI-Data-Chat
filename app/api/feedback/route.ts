@@ -6,7 +6,12 @@ import { checkRateLimit, getLimiters } from "@/lib/rate-limit";
 
 const MAX_BODY_CHARS = 1000;
 /** The ID is random and only the visitor who got the answer has it. */
-const bodySchema = z.object({ traceId: z.string().regex(/^[0-9a-f]{32}$/), value: z.enum(["up", "down"]).nullable() });
+const bodySchema = z.object({
+  traceId: z.string().regex(/^[0-9a-f]{32}$/),
+  value: z.enum(["up", "down"]).nullable(),
+  /** Which chart style the visitor saw the answer in, while both styles are on offer. */
+  chartStyle: z.enum(["recharts", "openui"]).optional(),
+});
 
 function parseBody(raw: string) {
   if (raw.length > MAX_BODY_CHARS) return null;
@@ -29,7 +34,7 @@ export async function POST(req: Request) {
 
   const langfuse = getLangfuse();
   if (langfuse) {
-    const { traceId, value } = rating;
+    const { traceId, value, chartStyle } = rating;
     const id = `${traceId}-visitor-rating`; // fixed, so a new rating replaces the old one
     after(async () => {
       try {
@@ -43,6 +48,7 @@ export async function POST(req: Request) {
             value: value === "up" ? 1 : 0,
             dataType: "BOOLEAN",
             environment: recordingEnvironment(),
+            ...(chartStyle ? { metadata: { chartStyle } } : {}),
           });
           await flushLangfuse();
         }

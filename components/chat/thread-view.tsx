@@ -8,6 +8,7 @@ import type { PromptHistory } from "@/lib/client/prompt-history";
 import { type Ratings, sendRating } from "@/lib/client/ratings";
 import type { SuggestionCache } from "@/lib/client/suggestions";
 import { AnswerBody } from "./answer-body";
+import { useChartStyle } from "./chart-style";
 import { EmptyState } from "./empty-state";
 import { FollowUpPills } from "./follow-up-pills";
 import { RecordingNotice } from "./recording-notice";
@@ -43,6 +44,8 @@ export function ThreadView({
   const answers = useMemo(() => groupAnswers(messages, executingToolCallIds), [messages, executingToolCallIds]);
   const byId = new Map(answers.map((a) => [a.id, a]));
 
+  const chartStyle = useChartStyle();
+
   const keyOf = (a: Answer) => answerKey(questionBefore(messages, a), a.content);
 
   const chatMessages: ChatMessage[] = messages.flatMap((m): ChatMessage[] => {
@@ -74,7 +77,7 @@ export function ThreadView({
     if (!answer) return;
     ratings.rate(keyOf(answer), value);
     const rating = ratings.get(keyOf(answer));
-    if (rating) sendRating(rating);
+    if (rating) sendRating(rating, chartStyle);
   };
 
   if (messages.length === 0 && !isRunning) {

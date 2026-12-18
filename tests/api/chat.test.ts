@@ -74,7 +74,17 @@ describe("POST /api/chat", () => {
     const opts = streamText.mock.calls[0][0];
     expect(Object.keys(opts.tools)).toEqual(["run_query"]);
     expect(opts.system).toContain("orders");
-    expect(opts.maxOutputTokens).toBe(2000);
+    expect(opts.maxOutputTokens).toBe(6000);
+  });
+
+  it("keeps the last step for writing the answer: no tools on it", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    await POST(post({ messages: [userMsg("build me a dashboard")] }));
+    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number }) => unknown };
+    expect(opts.prepareStep({ stepNumber: 0 })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 3 })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 4 })).toEqual({ toolChoice: "none" });
   });
 });
 
@@ -91,6 +101,22 @@ describe("POST /api/chat follow-up questions (real wire format)", async () => {
     const res = await POST(post({ messages: followUp(200) }));
     expect(res.status).toBe(200);
   });
+
+  it.each(["", "functions.run_query", "delete_everything"])(
+    "still answers when an earlier tool call was saved under the name %j, without passing that call on",
+    async (name) => {
+      const { POST } = await import("@/app/api/chat/route");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const messages = followUp(4);
+      (messages[1].parts[0] as { toolName: string }).toolName = name;
+      const res = await POST(post({ messages }));
+      expect(res.status).toBe(200);
+      const sent = JSON.stringify(streamText.mock.calls.at(-1)![0]);
+      expect(sent).not.toContain("SELECT 1");
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("dropped 1 tool call"), [JSON.stringify(name)]);
+      warn.mockRestore();
+    },
+  );
 
   it("still answers after an earlier answer was stopped mid-query", async () => {
     const { POST } = await import("@/app/api/chat/route");

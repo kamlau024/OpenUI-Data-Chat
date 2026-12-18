@@ -60,6 +60,17 @@ const noForecast: EvalCase["expect"] = (t, q) =>
     need(!futureRows(q), "worked out rows for a future year in SQL"),
   );
 
+/** True when `name = …` is in the answer and its brackets close, so it wasn't cut off mid-line. */
+function written(text: string, name: string): boolean {
+  const start = new RegExp(`^\\s*${name}\\s*=`, "m").exec(text);
+  if (!start) return false;
+  const rest = text.slice(start.index + start[0].length);
+  const next = /^\s*\$?[A-Za-z_]\w*\s*=/m.exec(rest);
+  const body = next ? rest.slice(0, next.index) : rest;
+  const count = (c: string) => body.split(c).length - 1;
+  return count("[") === count("]") && count("{") === count("}");
+}
+
 export const evalCases: EvalCase[] = [
   {
     id: "payment-methods",
@@ -132,6 +143,33 @@ export const evalCases: EvalCase[] = [
         need(hasNumber(q, 1_010_271.37), "November 2017 sales 1,010,271.37 missing"),
         need(!/(drop|fell|declin|collapse)[^.]{0,60}(september|october) 2018/i.test(t), "described the incomplete months as a drop"),
       ),
+  },
+  {
+    id: "monthly-sales-per-state",
+    question: "Show historical monthly sales trends per state.",
+    expected: "A line chart with one line for each of a few top states, São Paulo among them, not one sentence and not a single line.",
+    expect: (t) => {
+      const chart = /Chart\(\s*"line"\s*,\s*\w+\s*,\s*"[^"]+"\s*,\s*\[([^\]]*)\]/.exec(t);
+      const series = chart ? (chart[1].match(/"[^"]+"/g) ?? []) : [];
+      return all(
+        need(chart !== null, "no line chart with named series"),
+        need(series.length >= 2, "one line, not one per state"),
+        need(series.some((s) => /s(ã|a)o paulo|\bsp\b/i.test(s)), "no São Paulo line"),
+      );
+    },
+  },
+  {
+    id: "dashboard-finishes",
+    question: "Build me a comprehensive dashboard to show the sales performance of different product categories in different states over time.",
+    expected: "A finished dashboard: every chart and table has its data written out, none cut off.",
+    expect: (t) => {
+      const used = [...t.matchAll(/(?:Chart\(\s*"\w+"|Table\(\s*\[[^\]]*\])\s*,\s*([A-Za-z_]\w*)\s*[,)]/g)].map((m) => m[1]);
+      const missing = used.filter((name) => !written(t, name));
+      return all(
+        need(/Chart\(/.test(t), "no chart"),
+        need(missing.length === 0, `data never written for ${missing.join(", ")}`),
+      );
+    },
   },
   {
     id: "no-profit-data",
