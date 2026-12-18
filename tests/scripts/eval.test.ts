@@ -46,8 +46,8 @@ describe("hasNumber", () => {
 });
 
 describe("evalCases", () => {
-  it("has fourteen cases, each with a question", () => {
-    expect(evalCases).toHaveLength(14);
+  it("has fifteen cases, each with a question", () => {
+    expect(evalCases).toHaveLength(15);
     for (const c of evalCases) expect(c.question.length).toBeGreaterThan(5);
   });
 

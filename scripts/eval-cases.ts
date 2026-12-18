@@ -60,6 +60,17 @@ const noForecast: EvalCase["expect"] = (t, q) =>
     need(!futureRows(q), "worked out rows for a future year in SQL"),
   );
 
+/** True when `name = …` is in the answer and its brackets close, so it wasn't cut off mid-line. */
+function written(text: string, name: string): boolean {
+  const start = new RegExp(`^\\s*${name}\\s*=`, "m").exec(text);
+  if (!start) return false;
+  const rest = text.slice(start.index + start[0].length);
+  const next = /^\s*\$?[A-Za-z_]\w*\s*=/m.exec(rest);
+  const body = next ? rest.slice(0, next.index) : rest;
+  const count = (c: string) => body.split(c).length - 1;
+  return count("[") === count("]") && count("{") === count("}");
+}
+
 export const evalCases: EvalCase[] = [
   {
     id: "payment-methods",
@@ -144,6 +155,19 @@ export const evalCases: EvalCase[] = [
         need(chart !== null, "no line chart with named series"),
         need(series.length >= 2, "one line, not one per state"),
         need(series.some((s) => /s(ã|a)o paulo|\bsp\b/i.test(s)), "no São Paulo line"),
+      );
+    },
+  },
+  {
+    id: "dashboard-finishes",
+    question: "Build me a comprehensive dashboard to show the sales performance of different product categories in different states over time.",
+    expected: "A finished dashboard: every chart and table has its data written out, none cut off.",
+    expect: (t) => {
+      const used = [...t.matchAll(/(?:Chart\(\s*"\w+"|Table\(\s*\[[^\]]*\])\s*,\s*([A-Za-z_]\w*)\s*[,)]/g)].map((m) => m[1]);
+      const missing = used.filter((name) => !written(t, name));
+      return all(
+        need(/Chart\(/.test(t), "no chart"),
+        need(missing.length === 0, `data never written for ${missing.join(", ")}`),
       );
     },
   },

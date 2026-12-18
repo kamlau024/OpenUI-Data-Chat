@@ -103,6 +103,9 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools: { run_query: runQueryTool },
       stopWhen: stepCountIs(config.MAX_TOOL_STEPS),
+      // The last step writes the answer: without this the model can spend every step on queries and never reply.
+      prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+        stepNumber >= config.MAX_TOOL_STEPS - 1 ? { toolChoice: "none" as const } : undefined,
       maxOutputTokens: config.MAX_OUTPUT_TOKENS,
       abortSignal: req.signal, // Stop in the browser also stops paying for the answer
       experimental_telemetry: trace?.telemetry,

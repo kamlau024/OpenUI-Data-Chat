@@ -74,7 +74,17 @@ describe("POST /api/chat", () => {
     const opts = streamText.mock.calls[0][0];
     expect(Object.keys(opts.tools)).toEqual(["run_query"]);
     expect(opts.system).toContain("orders");
-    expect(opts.maxOutputTokens).toBe(2000);
+    expect(opts.maxOutputTokens).toBe(6000);
+  });
+
+  it("keeps the last step for writing the answer: no tools on it", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    await POST(post({ messages: [userMsg("build me a dashboard")] }));
+    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number }) => unknown };
+    expect(opts.prepareStep({ stepNumber: 0 })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 3 })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 4 })).toEqual({ toolChoice: "none" });
   });
 });
 

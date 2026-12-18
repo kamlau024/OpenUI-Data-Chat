@@ -52,4 +52,11 @@ describe("buildSystemPrompt", async () => {
   it("asks for OpenUI Lang even when the data won't fit a chart", () => {
     expect(prompt).toMatch(/Always answer in OpenUI Lang/);
   });
+
+  it("keeps a dashboard small enough to finish: few visuals, rounded numbers, no numbers twice", () => {
+    expect(prompt).toMatch(/dashboard.*at most 4 charts or tables/i);
+    expect(prompt).toMatch(/whole numbers/);
+    expect(prompt).toMatch(/same numbers twice/);
+    expect(prompt).toMatch(/Only add a chart or table for data a query returned/);
+  });
 });
