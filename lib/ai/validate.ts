@@ -48,3 +48,25 @@ export function validateShapes(messages: UIMessage[]): string | null {
   }
   return null;
 }
+
+/**
+ * Removes earlier tool calls the browser saved under a name other than
+ * run_query, and reports the names it saw. One such call once made a whole
+ * chat unusable (every follow-up was refused), and the browser that saved
+ * it couldn't be inspected. Dropped calls never reach the model; the warning
+ * keeps the evidence for the next time it happens.
+ */
+export function dropForeignToolCalls(messages: UIMessage[]): { messages: UIMessage[]; dropped: string[] } {
+  const dropped: string[] = [];
+  const kept = messages.map((m) => {
+    if (m.role !== "assistant" || !Array.isArray(m.parts)) return m;
+    const parts = m.parts.filter((p) => {
+      const part = p as { type?: unknown; toolName?: unknown };
+      if (part.type !== "dynamic-tool" || part.toolName === "run_query") return true;
+      dropped.push(JSON.stringify(part.toolName ?? null).slice(0, 60)); // untrusted text: quoted and cut short
+      return false;
+    });
+    return parts.length === m.parts.length ? m : { ...m, parts };
+  });
+  return { messages: kept, dropped };
+}

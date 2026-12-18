@@ -92,6 +92,22 @@ describe("POST /api/chat follow-up questions (real wire format)", async () => {
     expect(res.status).toBe(200);
   });
 
+  it.each(["", "functions.run_query", "delete_everything"])(
+    "still answers when an earlier tool call was saved under the name %j, without passing that call on",
+    async (name) => {
+      const { POST } = await import("@/app/api/chat/route");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const messages = followUp(4);
+      (messages[1].parts[0] as { toolName: string }).toolName = name;
+      const res = await POST(post({ messages }));
+      expect(res.status).toBe(200);
+      const sent = JSON.stringify(streamText.mock.calls.at(-1)![0]);
+      expect(sent).not.toContain("SELECT 1");
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("dropped 1 tool call"), [JSON.stringify(name)]);
+      warn.mockRestore();
+    },
+  );
+
   it("still answers after an earlier answer was stopped mid-query", async () => {
     const { POST } = await import("@/app/api/chat/route");
     const res = await POST(post({ messages: followUp(4, { finished: false }) }));

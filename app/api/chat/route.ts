@@ -3,7 +3,7 @@ import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from 
 import { after } from "next/server";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { trimHistory } from "@/lib/ai/history";
-import { MAX_BODY_BYTES, validateHistory, validateShapes } from "@/lib/ai/validate";
+import { dropForeignToolCalls, MAX_BODY_BYTES, validateHistory, validateShapes } from "@/lib/ai/validate";
 import { runQueryTool, type RunQueryOutput } from "@/lib/ai/run-query-tool";
 import { config } from "@/lib/config";
 import { getDataSource } from "@/lib/data";
@@ -65,6 +65,11 @@ export async function POST(req: Request) {
 
   // The whole history comes from the browser: validate what will reach the model.
   // Shapes are checked on everything sent; the size cap on what the model will actually get.
+  const cleaned = dropForeignToolCalls(messages);
+  if (cleaned.dropped.length > 0) {
+    console.warn(`[chat] dropped ${cleaned.dropped.length} tool call(s) saved under an unexpected name:`, cleaned.dropped);
+  }
+  messages = cleaned.messages;
   const history = trimHistory(messages);
   const problem = validateShapes(messages) ?? validateHistory(history);
   if (problem) return bad(problem);
