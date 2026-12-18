@@ -31,3 +31,27 @@ export function formatFull(value: number, format: ChartFormat = "number"): strin
 export function shareOf(value: number, total: number): number | null {
   return total > 0 ? value / total : null;
 }
+
+type ChartKind = "bar" | "line" | "area" | "pie" | "donut" | "scatter";
+const isPie = (type: ChartKind) => type === "pie" || type === "donut";
+
+/**
+ * A chart value as the visitor reads it. "percent" means what it meant in
+ * OpenUI: on a pie or donut, show slices as shares (so the values themselves
+ * are plain numbers); on other charts the values are already percentages
+ * (7.6 means 7.6%), as the prompt asks the model to write them.
+ */
+export function chartValueText(
+  value: number,
+  { type, format, axis = "y" }: { type: ChartKind; format?: ChartFormat; axis?: "x" | "y" },
+  length: "short" | "full",
+): string {
+  const as: ChartFormat = axis === "x" ? "number" : format === "percent" && isPie(type) ? "number" : (format ?? "number");
+  if (as === "percent") return `${value.toFixed(1)}%`;
+  return length === "short" ? formatShort(value, as) : formatFull(value, as);
+}
+
+/** Whether a hover card adds "share of total": not for values that are already percentages. */
+export function showsShare(type: ChartKind, format?: ChartFormat): boolean {
+  return isPie(type) || format !== "percent";
+}

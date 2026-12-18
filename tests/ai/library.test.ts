@@ -26,4 +26,8 @@ describe("the model's Chart", () => {
     expect(chartSignature()).toContain('"currency"');
     expect(JSON.stringify(spec)).toMatch(/currency.{0,40}reais/);
   });
+
+  it("tells the model that percent values on other charts are already percentages", () => {
+    expect(JSON.stringify(spec)).toContain("7.6 means 7.6%");
+  });
 });

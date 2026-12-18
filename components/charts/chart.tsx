@@ -31,7 +31,7 @@ export type ChartProps = {
 };
 
 const DESCRIPTION =
-  'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). format: "currency" shows values as Brazilian reais (use it for money), "percent" shows pie and donut slices as shares of the total, "number" plain values. stacked stacks bar and area series. height sets the plot height in px; pie and donut ignore it and size themselves.';
+  'Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). format: "currency" shows values as Brazilian reais (use it for money), "percent" shows pie and donut slices as shares of the total, and on other charts marks values that are already percentages (7.6 means 7.6%), "number" plain values. stacked stacks bar and area series. height sets the plot height in px; pie and donut ignore it and size themselves.';
 
 /**
  * Draws one chart in the visitor's chosen style. The OpenUI branch exists

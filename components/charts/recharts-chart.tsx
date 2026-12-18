@@ -24,7 +24,7 @@ import {
   YAxis,
 } from "recharts";
 import { darkTheme, lightTheme } from "@/components/chat/theme";
-import { type ChartFormat, formatFull, formatShort, shareOf } from "@/lib/charts/format";
+import { type ChartFormat, chartValueText, formatFull, formatShort, shareOf, showsShare } from "@/lib/charts/format";
 import { averageOf, type ChartRow } from "./prepare";
 
 export type ChartType = "bar" | "line" | "area" | "pie" | "donut" | "scatter";
@@ -86,6 +86,7 @@ function HoverCard({
   label,
   palette,
   format,
+  type,
   total,
 }: {
   active?: boolean;
@@ -93,6 +94,7 @@ function HoverCard({
   label?: string | number;
   palette: Palette;
   format?: ChartFormat;
+  type: ChartType;
   total: number | null;
 }) {
   if (!active || !payload?.length) return null;
@@ -103,18 +105,18 @@ function HoverCard({
     <div className="rounded-xl px-3 py-2 text-[13px] shadow-lg" style={{ background: palette.card, border: `1px solid ${palette.border}`, color: palette.ink }}>
       {title !== undefined && title !== "" ? <div className="font-medium">{String(title)}</div> : null}
       <div className="mt-1 grid grid-cols-[auto_auto] gap-x-4 tabular-nums" style={{ color: palette.muted }}>
-        {payload.map((p) => (
+        {payload.map((p, i) => (
           <div className="contents" key={String(p.name)}>
             <span className="flex items-center gap-1.5">
               {single ? null : <span className="inline-block size-2 rounded-full" style={{ background: p.color }} />}
               {String(p.name)}
             </span>
             <span className="text-right" style={{ color: palette.ink }}>
-              {formatFull(num(p.value), format)}
+              {chartValueText(num(p.value), { type, format, axis: type === "scatter" && i === 0 ? "x" : "y" }, "full")}
             </span>
           </div>
         ))}
-        {share !== null && format !== "percent" ? (
+        {share !== null && showsShare(type, format) ? (
           <>
             <span>Share</span>
             <span className="text-right" style={{ color: palette.ink }}>
@@ -137,14 +139,14 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
 
   const plotHeight = size?.height ?? (typeof height === "number" && height > 0 ? height : DEFAULT_HEIGHT);
   const axisTick = { fill: palette.muted, fontSize: 12 };
-  const short = (v: unknown) => formatShort(num(v), format);
+  const short = (v: unknown) => chartValueText(num(v), { type, format }, "short");
   // Wide enough that "R$ 1.26M" stays on one line; Recharts wraps tick text that doesn't fit.
   const valueAxisWidth = format === "currency" ? 80 : 56;
   const colour = (i: number) => palette.series[i % palette.series.length];
   const singleTotal = series.length === 1 ? rows.reduce((sum, r) => sum + num(r[series[0]]), 0) : 0;
   const tooltip = (total: number | null) => (
     <Tooltip
-      content={(p) => <HoverCard {...(p as object)} format={format} palette={palette} total={total} />}
+      content={(p) => <HoverCard {...(p as object)} format={format} palette={palette} total={total} type={type} />}
       cursor={{ fill: palette.grid, opacity: 0.45 }}
       isAnimationActive={false}
     />

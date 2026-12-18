@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatFull, formatShort, shareOf } from "@/lib/charts/format";
+import { chartValueText, formatFull, formatShort, shareOf, showsShare } from "@/lib/charts/format";
 
 describe("formatShort", () => {
   it("shortens money with two decimals from a million", () => {
@@ -45,5 +45,34 @@ describe("shareOf", () => {
 
   it("returns the fraction of the total", () => {
     expect(shareOf(25, 100)).toBe(0.25);
+  });
+});
+
+describe("chartValueText", () => {
+  it("shows pie and donut values as plain numbers when format is percent, since the slices carry the shares", () => {
+    expect(chartValueText(96490, { type: "pie", format: "percent" }, "full")).toBe("96,490");
+    expect(chartValueText(96490, { type: "donut", format: "percent" }, "short")).toBe("96.5K");
+  });
+
+  it("reads percent on other charts as values already in percent", () => {
+    expect(chartValueText(7.6, { type: "bar", format: "percent" }, "short")).toBe("7.6%");
+    expect(chartValueText(7.6, { type: "line", format: "percent" }, "full")).toBe("7.6%");
+  });
+
+  it("formats money and numbers as before", () => {
+    expect(chartValueText(1258681.34, { type: "bar", format: "currency" }, "short")).toBe("R$ 1.26M");
+    expect(chartValueText(1258681.34, { type: "bar", format: "currency" }, "full")).toBe("R$ 1,258,681");
+  });
+
+  it("writes a scatter's x value as a plain number, whatever the format", () => {
+    expect(chartValueText(3, { type: "scatter", format: "currency", axis: "x" }, "full")).toBe("3");
+  });
+});
+
+describe("showsShare", () => {
+  it("adds the share line to pies and plain bars, not to values already in percent", () => {
+    expect(showsShare("pie", "percent")).toBe(true);
+    expect(showsShare("bar", "currency")).toBe(true);
+    expect(showsShare("bar", "percent")).toBe(false);
   });
 });
