@@ -65,6 +65,18 @@ describe("trimHistory with the browser's wire format", async () => {
     expect(out.rowCount).toBe(200);
   });
 
+  it("marks a cut-down result as a sample the model must query again, not chart from", () => {
+    const [part] = toolParts(trimHistory(followUp(200)));
+    const out = JSON.parse(part.output as string);
+    expect(out.note).toMatch(/only the first 20 of 200 rows/i);
+    expect(out.note).toMatch(/query again/i);
+  });
+
+  it("leaves a small result as it was, with no note", () => {
+    const [part] = toolParts(trimHistory(followUp(4)));
+    expect(JSON.parse(part.output as string).note).toBeUndefined();
+  });
+
   it("drops a query that never got a result (answer stopped mid-query)", () => {
     const history = trimHistory(followUp(4, { finished: false }));
     expect(toolParts(history)).toHaveLength(0);

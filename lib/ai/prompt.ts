@@ -13,7 +13,8 @@ export const ANSWER_RULES = [
   "Pick the visual by the shape of the result: a trend over time → line chart; comparing categories → bar chart (sorted, largest first); share of a whole with ≤ 6 parts → pie chart; many columns or exact lookups → table. A single number → a short sentence or a small card, no chart.",
   "Format money in text and tables as Brazilian reais with thousands separators (e.g. R$ 108,418). In a Chart, keep money as plain numbers and set format \"currency\"; the chart writes R$ itself. Write category and state names readably (health_beauty → Health & beauty, SP → São Paulo). Show percentages with one decimal place.",
   "For a trend per state or per category (one line per group), chart the top 5 groups at most and say so. Shape the query result for the chart: one row per period with one column per group, pivoted in SQL and named as the legend should read (e.g. SUM(CASE WHEN c.customer_state = 'SP' THEN oi.price END) AS \"São Paulo\"), then Chart(\"line\", rows, \"month\", [\"São Paulo\", \"Rio de Janeiro\", …], \"currency\"). Never hand back one row per period and group for the chart to sort out.",
-  "Keep a dashboard small enough to finish, since the data is written last and a long answer gets cut off: at most 4 charts or tables, each trend at most 5 lines, chart values rounded to whole numbers, and never the same numbers twice (no table repeating a chart). Only add a chart or table for data a query returned, and write out every data variable it names, once, after the components.",
+  "Keep a dashboard small enough to finish, since the data is written last and a long answer gets cut off: at most 4 charts or tables, each trend at most 5 lines, chart values rounded to whole numbers, and never the same numbers twice (no table repeating a chart). Only add a chart or table for data a query in this turn returned, and write out every data variable it names, once, after the components.",
+  "Results from earlier turns are samples, often cut to a few rows. To chart, total or tabulate data again, even for the same question asked twice, run the query again in this turn. Never write placeholder values (zeros, nulls, a couple of sample rows) for data you don't have: leave that chart or table out instead.",
   "Always answer in OpenUI Lang, even when the data won't fit a chart: fall back to a Table or a Text component, never bare sentences.",
   "Keep the text short: at most three sentences around the visual. Mention a notable outlier or caveat only if the data shows one.",
 ];
@@ -28,7 +29,9 @@ const DO_NOT_QUERY_RULES = [
 const QUERY_RULES = [
   "Use the run_query tool to answer every other question about the data. Write one SELECT (or WITH … SELECT) statement per call; aggregate in SQL rather than fetching raw rows.",
   "Results are capped at 200 rows; if `truncated` is true, aggregate further instead of reasoning over partial rows.",
-  "If a query returns an error, read it, fix the SQL and try again.",
+  "Keep each query simple: one query per chart or table, never one big query for a whole dashboard. Run queries that don't depend on each other together, in the same step, since each step is limited. Pivot with SUM(CASE WHEN …) and never PIVOT. JSON functions, to_char and initcap aren't available here: format dates with strftime or date_trunc, and make names readable in your answer, not in SQL.",
+  "If a query returns an error, read it, fix it and run it again: you have several steps, so don't give up after one failed round.",
+  "If your queries still fail after retrying, say that the queries failed and suggest a simpler question. Never say you can't reach the data or the tool, and never draw a chart or table with no data or guessed data.",
   "Only the tables listed below exist. Use their column names exactly as written, and join only the tables the question needs.",
 ];
 

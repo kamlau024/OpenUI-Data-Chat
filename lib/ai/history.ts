@@ -17,7 +17,12 @@ const isUnfinished = (part: ToolPart) =>
 function trimOutput(output: unknown): unknown {
   const parsed = typeof output === "string" ? safeParse(output) : output;
   if (!isRowsOutput(parsed) || parsed.rows.length <= config.HISTORY_TOOL_ROWS) return output;
-  const trimmed = { ...parsed, rows: parsed.rows.slice(0, config.HISTORY_TOOL_ROWS) };
+  const trimmed = {
+    ...parsed,
+    rows: parsed.rows.slice(0, config.HISTORY_TOOL_ROWS),
+    // Said where the model reads the rows: it once filled a chart with zeros for the rows it couldn't see.
+    note: `Only the first ${config.HISTORY_TOOL_ROWS} of ${parsed.rowCount} rows are kept here. Don't chart or total these; query again for the full data.`,
+  };
   return typeof output === "string" ? JSON.stringify(trimmed) : trimmed;
 }
 
