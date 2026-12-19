@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampWidth, createPanelStore, defaultWidth, fitWidths, parsePanels } from "@/lib/client/panels";
+import { clampWidth, createPanelStore, defaultWidth, fitWidths, keyStep, parsePanels } from "@/lib/client/panels";
 import { STORAGE_PREFIX, type KeyValueStore } from "@/lib/client/threads-storage";
 
 function memoryStore(seed: Record<string, string> = {}): KeyValueStore {
@@ -87,5 +87,26 @@ describe("createPanelStore", () => {
     expect(panels.get()).toEqual(open);
     panels.set({ left: { collapsed: true }, right: { collapsed: false } });
     expect(panels.get().left.collapsed).toBe(true);
+  });
+});
+
+describe("keyStep", () => {
+  it("moves 16px with the arrows, toward the chat growing the panel", () => {
+    expect(keyStep("left", 200, "ArrowRight")).toBe(216);
+    expect(keyStep("left", 200, "ArrowLeft")).toBe(184);
+    expect(keyStep("right", 300, "ArrowLeft")).toBe(316);
+  });
+
+  it("stops at the limits", () => {
+    expect(keyStep("right", 270, "ArrowRight")).toBe(260);
+  });
+
+  it("jumps to the limits with Home and End", () => {
+    expect(keyStep("left", 200, "Home")).toBe(160);
+    expect(keyStep("left", 200, "End")).toBe(400);
+  });
+
+  it("ignores other keys", () => {
+    expect(keyStep("left", 200, "a")).toBeNull();
   });
 });

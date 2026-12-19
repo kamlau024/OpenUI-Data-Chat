@@ -102,5 +102,18 @@ export function createPanelStore(store: KeyValueStore) {
   };
 }
 
+const STEP = 16;
+
+/** A keyboard step on a resize handle: arrows move 16px (toward the chat grows the panel), Home and End jump to the limits. */
+export function keyStep(side: PanelSide, width: number, key: string): number | null {
+  const grow = side === "left" ? "ArrowRight" : "ArrowLeft";
+  const shrink = side === "left" ? "ArrowLeft" : "ArrowRight";
+  if (key === grow) return clampWidth(side, width + STEP);
+  if (key === shrink) return clampWidth(side, width - STEP);
+  if (key === "Home") return PANEL_LIMITS[side].min;
+  if (key === "End") return PANEL_LIMITS[side].max;
+  return null;
+}
+
 export type PanelStore = ReturnType<typeof createPanelStore>;
 export { SIDES as PANEL_SIDES };
