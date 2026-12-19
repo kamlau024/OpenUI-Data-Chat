@@ -69,6 +69,7 @@ export function AppShell({ recording }: { recording: boolean }) {
                       onCommit={(px) => panels.commit("left", px)}
                       onReset={() => panels.reset("left")}
                       onResize={(px) => panels.resize("left", px)}
+                      room={panels.room("left")}
                       side="left"
                       width={panels.width.left}
                     />
@@ -90,6 +91,7 @@ export function AppShell({ recording }: { recording: boolean }) {
                       onCommit={(px) => panels.commit("right", px)}
                       onReset={() => panels.reset("right")}
                       onResize={(px) => panels.resize("right", px)}
+                      room={panels.room("right")}
                       side="right"
                       width={panels.width.right}
                     />

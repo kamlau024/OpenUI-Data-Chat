@@ -14,6 +14,8 @@ describe("clampWidth", () => {
     expect(clampWidth("left", 100)).toBe(160);
     expect(clampWidth("left", 999)).toBe(400);
     expect(clampWidth("right", 300.6)).toBe(301);
+    expect(clampWidth("right", 600, 340)).toBe(340);
+    expect(clampWidth("right", 200, 100)).toBe(260); // the minimum wins
   });
 });
 
@@ -104,6 +106,11 @@ describe("keyStep", () => {
   it("jumps to the limits with Home and End", () => {
     expect(keyStep("left", 200, "Home")).toBe(160);
     expect(keyStep("left", 200, "End")).toBe(400);
+  });
+
+  it("stops at the room left on screen when that is below the limit", () => {
+    expect(keyStep("right", 340, "ArrowLeft", 340)).toBe(340);
+    expect(keyStep("right", 300, "End", 340)).toBe(340);
   });
 
   it("ignores other keys", () => {

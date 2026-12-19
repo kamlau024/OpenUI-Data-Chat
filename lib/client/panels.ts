@@ -24,11 +24,11 @@ export const PANEL_LIMITS: Record<
 export const MIN_MIDDLE = 360;
 
 const KEY = `${STORAGE_PREFIX}:panels`;
-const SIDES: PanelSide[] = ["left", "right"];
 
-export function clampWidth(side: PanelSide, px: number): number {
+/** room: the most that fits on screen right now, if below the panel's own maximum. The minimum always wins. */
+export function clampWidth(side: PanelSide, px: number, room = Number.POSITIVE_INFINITY): number {
   const { min, max } = PANEL_LIMITS[side];
-  return Math.round(Math.min(max, Math.max(min, px)));
+  return Math.round(Math.max(min, Math.min(max, room, px)));
 }
 
 export function defaultWidth(side: PanelSide, windowWidth: number): number {
@@ -105,15 +105,14 @@ export function createPanelStore(store: KeyValueStore) {
 const STEP = 16;
 
 /** A keyboard step on a resize handle: arrows move 16px (toward the chat grows the panel), Home and End jump to the limits. */
-export function keyStep(side: PanelSide, width: number, key: string): number | null {
+export function keyStep(side: PanelSide, width: number, key: string, room = Number.POSITIVE_INFINITY): number | null {
   const grow = side === "left" ? "ArrowRight" : "ArrowLeft";
   const shrink = side === "left" ? "ArrowLeft" : "ArrowRight";
-  if (key === grow) return clampWidth(side, width + STEP);
-  if (key === shrink) return clampWidth(side, width - STEP);
+  if (key === grow) return clampWidth(side, width + STEP, room);
+  if (key === shrink) return clampWidth(side, width - STEP, room);
   if (key === "Home") return PANEL_LIMITS[side].min;
-  if (key === "End") return PANEL_LIMITS[side].max;
+  if (key === "End") return clampWidth(side, PANEL_LIMITS[side].max, room);
   return null;
 }
 
 export type PanelStore = ReturnType<typeof createPanelStore>;
-export { SIDES as PANEL_SIDES };

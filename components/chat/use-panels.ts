@@ -6,6 +6,7 @@ import {
   createPanelStore,
   defaultWidth,
   fitWidths,
+  MIN_MIDDLE,
   PANEL_LIMITS,
   type Panels,
   type PanelSide,
@@ -60,6 +61,8 @@ export function usePanels(store: KeyValueStore) {
 
   /** Whether this window is wide enough to show the panel beside the chat (otherwise it opens as a drawer). */
   const fits = (side: PanelSide) => windowWidth >= PANEL_LIMITS[side].breakpoint;
+  /** The most a panel can be drawn at now, so the chat keeps MIN_MIDDLE. */
+  const room = (side: PanelSide) => windowWidth - width[side === "left" ? "right" : "left"] - MIN_MIDDLE;
 
-  return { saved, shown, width, windowWidth, fits, resize, commit, reset, toggle };
+  return { saved, shown, width, windowWidth, fits, room, resize, commit, reset, toggle };
 }

@@ -320,6 +320,12 @@ export default function AIChat({
 
   // Report the replies on screen to the parent, once per animation frame.
   const frame = useRef<number | null>(null);
+  // The latest callback, so a frame scheduled during an earlier render never
+  // reports with that render's (stale) values.
+  const onViewAnswerRef = useRef(onViewAnswer);
+  useEffect(() => {
+    onViewAnswerRef.current = onViewAnswer;
+  });
   useEffect(() => () => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
   }, []);
@@ -341,7 +347,7 @@ export default function AIChat({
           boxes.push({ id: node.dataset.answerId ?? "", top: r.top - top, bottom: r.bottom - top });
         }
       }
-      onViewAnswer(boxes, el.clientHeight);
+      onViewAnswerRef.current?.(boxes, el.clientHeight);
     });
   };
 

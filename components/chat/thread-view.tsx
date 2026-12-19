@@ -3,7 +3,7 @@
 import { useThread, type Message } from "@openuidev/react-headless";
 import { useMemo, useSyncExternalStore } from "react";
 import AIChat, { type ChatMessage, type Feedback } from "@/components/kokonutui/ai-chat";
-import { answerInView, nextActive } from "@/lib/client/answer-in-view";
+import { answerInView, applyView } from "@/lib/client/answer-in-view";
 import { type Answer, answerKey, chatStatus, errorText, followUpTarget, groupAnswers, questionBefore, retryPlan, toCsv } from "@/lib/client/chat-view";
 import type { PromptHistory } from "@/lib/client/prompt-history";
 import { type Ratings, sendRating } from "@/lib/client/ratings";
@@ -31,7 +31,7 @@ export function ThreadView({
 }) {
   const { messages, isRunning, threadError, executingToolCallIds, processMessage, cancelMessage, deleteMessage } =
     useThread();
-  const { selectedId, select, activeId, view } = useSelection();
+  const { selectedId, select, view } = useSelection();
   useSyncExternalStore(ratings.subscribe, ratings.version);
 
   const send = (text: string) => {
@@ -100,8 +100,8 @@ export function ThreadView({
         onSelect={(id) => select(id)}
         onViewAnswer={(boxes, height) => {
           // Only the chat drives the panel: the answer read here becomes the panel's.
-          const next = nextActive(answerInView(boxes, height * 0.4), latestAnswer, activeId);
-          if (next !== undefined) view(next);
+          const inView = answerInView(boxes, height * 0.4);
+          view((prev) => applyView(prev, inView, latestAnswer, isRunning));
         }}
         onSend={send}
         onStop={cancelMessage}

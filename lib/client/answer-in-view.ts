@@ -25,3 +25,16 @@ export function nextActive(inView: string | null, latestId: string | null, curre
   const next = inView === latestId ? null : inView;
   return next === current ? undefined : next;
 }
+
+/**
+ * The panel's active answer after the chat reports what is in view. While a
+ * reply is running and the panel follows the newest answer, scrolling is
+ * ignored: the chat smooth-scrolls the new question to the top and passes
+ * older answers on the way, which must not pull the panel back to them.
+ * Written as an update of the previous value so it never reads a stale one.
+ */
+export function applyView(prev: string | null, inView: string | null, latestId: string | null, running: boolean): string | null {
+  if (running && prev === null) return null;
+  const next = nextActive(inView, latestId, prev);
+  return next === undefined ? prev : next;
+}

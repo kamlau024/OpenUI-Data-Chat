@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerInView, nextActive } from "@/lib/client/answer-in-view";
+import { answerInView, applyView, nextActive } from "@/lib/client/answer-in-view";
 
 describe("answerInView", () => {
   const boxes = [
@@ -44,5 +44,25 @@ describe("nextActive", () => {
 
   it("the same answer again changes nothing", () => {
     expect(nextActive("a", "c", "a")).toBeUndefined();
+  });
+});
+
+describe("applyView", () => {
+  it("keeps following the newest answer while a reply is running, whatever scrolls past", () => {
+    // The chat smooth-scrolls a new question to the top, passing older answers on the way.
+    let active: string | null = null;
+    for (const inView of ["a", "b", null, "c"]) active = applyView(active, inView, "c", true);
+    expect(active).toBeNull();
+  });
+
+  it("follows the chat when no reply is running", () => {
+    expect(applyView(null, "a", "c", false)).toBe("a");
+    expect(applyView("a", "c", "c", false)).toBeNull();
+    expect(applyView("a", null, "c", false)).toBe("a");
+  });
+
+  it("lets the chat move off an older answer even while a reply runs", () => {
+    // Only "follow the newest" is protected; a chosen older answer still tracks the chat.
+    expect(applyView("a", "b", "c", true)).toBe("b");
   });
 });

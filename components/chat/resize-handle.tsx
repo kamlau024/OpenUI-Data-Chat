@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 export function ResizeHandle({
   side,
   width,
+  room,
   label,
   onResize,
   onCommit,
@@ -20,12 +21,14 @@ export function ResizeHandle({
 }: {
   side: PanelSide;
   width: number;
+  /** The most the panel can be drawn at now (the chat keeps its minimum); drags and keys stop there. */
+  room?: number;
   label: string;
   onResize: (px: number) => void;
   onCommit: (px: number) => void;
   onReset: () => void;
 }) {
-  const drag = useRef<{ x: number; width: number; last: number } | null>(null);
+  const drag = useRef<{ x: number; width: number; last: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const { min, max } = PANEL_LIMITS[side];
 
@@ -33,7 +36,7 @@ export function ResizeHandle({
     if (e.button !== 0) return;
     e.preventDefault(); // no text selection while dragging
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, width, last: width };
+    drag.current = { x: e.clientX, width, last: width, moved: false };
     setDragging(true);
   };
 
@@ -41,7 +44,9 @@ export function ResizeHandle({
     const d = drag.current;
     if (!d) return;
     const dx = e.clientX - d.x;
-    d.last = clampWidth(side, side === "left" ? d.width + dx : d.width - dx);
+    if (dx === 0) return;
+    d.moved = true;
+    d.last = clampWidth(side, side === "left" ? d.width + dx : d.width - dx, room);
     onResize(d.last);
   };
 
@@ -50,11 +55,13 @@ export function ResizeHandle({
     if (!d) return;
     drag.current = null;
     setDragging(false);
-    onCommit(d.last);
+    // A click without a drag saves nothing, so a panel squeezed by a narrow
+    // window keeps its saved width.
+    if (d.moved) onCommit(d.last);
   };
 
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    const next = keyStep(side, width, e.key);
+    const next = keyStep(side, width, e.key, room);
     if (next === null) return;
     e.preventDefault();
     onResize(next);
