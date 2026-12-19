@@ -54,9 +54,18 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 - **Charts drawn with [Recharts](https://recharts.org).** The model still writes OpenUI's `Chart`, with one extra format, `"currency"`, for money. The app draws it with Recharts in its own style: the leading bar highlighted, an average line, and money shown as R$ 1.26M. For now a **Charts: Recharts | OpenUI** switch in the header lets you compare it with OpenUI's own chart. Each thumbs-up or thumbs-down records which style you saw. The switch is temporary and will go once the Recharts version has proved itself.
 - **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting. On large screens (1536px and wider) the chat column and side panels grow to use the space, and on phones the side panels open as drawers.
 
-## What's new in v1.0.0.4
+## What's new in v1.0.0.6
 
-This release brings in two pull requests ([#3](https://github.com/kamlau024/OpenUI-Data-Chat/pull/3) and [#4](https://github.com/kamlau024/OpenUI-Data-Chat/pull/4)).
+This release brings in two pull requests ([#5](https://github.com/kamlau024/OpenUI-Data-Chat/pull/5) and [#6](https://github.com/kamlau024/OpenUI-Data-Chat/pull/6)).
+
+- **No made-up chart data.** Asking for the same dashboard twice in one chat could draw flat R$ 0 trend lines: the model reused the cut-down results kept from the earlier answer and filled the gaps with zeros. Cut-down results now say they are only a sample, and the model runs its queries again instead of reusing them.
+- **Dashboards survive failed queries.** The model is told what SQL this app can't run (`PIVOT … IN (subquery)`, JSON functions, `to_char`, `initcap`), to write one simple query per chart or table, and to run independent queries together. A failed query is fixed and run again, with 6 steps per answer instead of 5. If queries still fail, the answer says so and suggests a simpler question, instead of drawing empty charts or claiming it can't reach the data. In testing, 24 of 24 dashboards drew their charts.
+- **Big KPI numbers.** `Text` now also takes the sizes `xl`, `2xl` and `3xl`, which the model writes for a headline number. They used to cause a parser error and show the number at normal size; now they draw as large as a `Title`.
+- **Release notes and screenshots match the version.** This README and the screenshots are updated in the same pull request that sets the version, so they always match what is deployed.
+
+## v1.0.0.4
+
+This release brought in two pull requests ([#3](https://github.com/kamlau024/OpenUI-Data-Chat/pull/3) and [#4](https://github.com/kamlau024/OpenUI-Data-Chat/pull/4)).
 
 - **Charts drawn with Recharts.** Bars highlight the leader and show an average line, horizontal bars take over when names are long or there are many of them, and pie slices are labelled with their share. A **Charts: Recharts | OpenUI** switch in the header (in the Chats drawer on phones) lets you compare the two styles, and your choice is remembered in this browser. Ratings record which style you saw.
 - **Money in charts.** `Chart` takes a new format, `"currency"`, so axes and labels read R$ 1.26M and hover cards R$ 1,258,681.
@@ -95,6 +104,7 @@ This release brings in two pull requests ([#3](https://github.com/kamlau024/Open
 | `lib/ai/` | System prompt, `run_query` tool, history trimming and validation |
 | `components/chat/`, `components/inspect/` | The app shell, the conversation and the inspect panel |
 | `components/kokonutui/` | Kokonut UI components, copied in by the shadcn CLI |
+| `components/charts/`, `components/openui/` | Our versions of OpenUI's `Chart` (drawn with Recharts, with a currency format) and `Text` (with bigger sizes) |
 | `scripts/prepare-data.ts` | One-off conversion of the raw CSVs to `data/olist/*.parquet` |
 
 ## Guardrails
