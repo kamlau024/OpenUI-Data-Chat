@@ -31,3 +31,10 @@ describe("the model's Chart", () => {
     expect(JSON.stringify(spec)).toContain("7.6 means 7.6%");
   });
 });
+
+describe("the model's Text", () => {
+  it("parses a big Text size without an error, as the model sometimes writes for a KPI", () => {
+    const errors = parser.parse('root = Col([t])\nt = Text("R$ 13.5M", "2xl")').meta.errors;
+    expect(errors).toEqual([]);
+  });
+});
