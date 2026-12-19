@@ -28,7 +28,12 @@ export function AppShell({ recording }: { recording: boolean }) {
   const promptHistory = useMemo(() => createPromptHistory(store), [store]);
   const suggestionCache = useMemo(() => createSuggestionCache(store), [store]);
   const chartStyles = useMemo(() => createChartStyleStore(store), [store]);
-  const [selectedId, select] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activeId, view] = useState<string | null>(null);
+  const select = useCallback((id: string | null) => {
+    setSelectedId(id);
+    view(id);
+  }, []);
   const [drawer, setDrawer] = useState<"chats" | "inspect" | null>(null);
   const closeDrawer = useCallback(() => setDrawer(null), []);
   const panels = usePanels(store);
@@ -43,7 +48,7 @@ export function AppShell({ recording }: { recording: boolean }) {
     <ChatProvider llm={chat.llm} storage={chat.storage}>
       <ChartStyleProvider store={chartStyles}>
         <ThemeProvider darkTheme={darkTheme} lightTheme={lightTheme} mode={mode}>
-          <SelectionContext.Provider value={{ selectedId, select }}>
+          <SelectionContext.Provider value={{ selectedId, select, activeId, view }}>
             <div className="flex h-dvh flex-col bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
               <Header
                 onToggleInspect={() => (panels.fits("right") ? panels.toggle("right") : setDrawer("inspect"))}

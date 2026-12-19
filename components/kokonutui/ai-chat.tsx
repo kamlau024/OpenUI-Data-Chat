@@ -29,6 +29,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { AnswerBox } from "@/lib/client/answer-in-view";
 import { usePromptHistory } from "@/lib/client/use-prompt-history";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +79,11 @@ export interface AIChatProps {
   thinkingLabel?: string;
   /** OpenUIDataChat: shown just above the composer (e.g. suggested follow-ups). */
   aboveComposer?: ReactNode;
+  /**
+   * OpenUIDataChat: called as the thread scrolls (at most once a frame) with
+   * the replies on screen, in pixels from the viewport's top, and its height.
+   */
+  onViewAnswer?: (boxes: AnswerBox[], viewportHeight: number) => void;
 }
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
@@ -264,6 +270,7 @@ export default function AIChat({
   errorText,
   thinkingLabel,
   aboveComposer,
+  onViewAnswer,
 }: AIChatProps) {
   const isDemo = messagesProp === undefined;
   const demo = useDemoChat(isDemo);
@@ -311,6 +318,33 @@ export default function AIChat({
     el.scrollTo({ top: turn.offsetTop - PAD, behavior: smooth() });
   }, [pinned]);
 
+  // Report the replies on screen to the parent, once per animation frame.
+  const frame = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+  }, []);
+  const reportView = () => {
+    if (!onViewAnswer || frame.current !== null) {
+      return;
+    }
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      const el = viewport.current;
+      if (!el) {
+        return;
+      }
+      const top = el.getBoundingClientRect().top;
+      const boxes: AnswerBox[] = [];
+      for (const node of el.querySelectorAll<HTMLElement>("[data-answer-id]")) {
+        const r = node.getBoundingClientRect();
+        if (r.bottom - top > 0 && r.top - top < el.clientHeight) {
+          boxes.push({ id: node.dataset.answerId ?? "", top: r.top - top, bottom: r.bottom - top });
+        }
+      }
+      onViewAnswer(boxes, el.clientHeight);
+    });
+  };
+
   const toBottom = () => {
     const el = viewport.current;
     el?.scrollTo({ top: el.scrollHeight, behavior: smooth() });
@@ -345,7 +379,10 @@ export default function AIChat({
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div
             className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [mask-image:linear-gradient(to_bottom,black_calc(100%-20px),transparent)] [scrollbar-width:thin]"
-            onScroll={check}
+            onScroll={() => {
+              check();
+              reportView();
+            }}
             ref={viewport}
           >
             <div className="flex flex-col gap-6 px-4 pt-4 pb-6" ref={content}>
@@ -523,6 +560,7 @@ function Reply({
         selected &&
           "before:absolute before:top-1 before:bottom-1 before:-left-3.5 before:w-[3px] before:rounded-full before:bg-gradient-to-b before:from-indigo-500 before:to-fuchsia-500"
       )}
+      data-answer-id={message.id}
       data-selected={selected ? "true" : undefined}
       onClick={onSelect ? () => onSelect(message.id) : undefined}
     >
