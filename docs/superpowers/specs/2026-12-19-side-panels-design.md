@@ -1,6 +1,6 @@
 ---
 title: OpenUIDataChat — resizable, collapsible side panels and a running answer log
-status: draft
+status: approved
 date: 2026-12-19
 claude_sessions:
   - "2026-12-19 · OpenUI Data Chat · claude://claude.ai/epitaxy/local_b5e116d0-6f63-4bae-b74e-e1508ee75dc7"
