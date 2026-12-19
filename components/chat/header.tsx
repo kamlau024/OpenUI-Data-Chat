@@ -1,4 +1,5 @@
 import { PanelLeft, PanelRight } from "lucide-react";
+import type { PanelSide } from "@/lib/client/panels";
 import { DATASET } from "@/lib/data/dataset";
 import { ChartStyleSwitch } from "./chart-style";
 import { Logo } from "./logo";
@@ -13,11 +14,25 @@ function GithubMark({ className }: { className?: string }) {
 
 export const REPO_URL = "https://github.com/kamlau024/OpenUI-Data-Chat";
 
-export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?: () => void; onToggleInspect?: () => void }) {
+const toggleClass = "rounded-md p-1 text-zinc-500 hover:bg-zinc-100 aria-pressed:text-zinc-900 dark:hover:bg-zinc-800 dark:aria-pressed:text-zinc-100";
+
+/**
+ * panels says which side panels are on screen: their buttons then hide or show
+ * them (and on small screens open the drawers instead, which AppShell decides).
+ */
+export function Header({
+  onToggleSidebar,
+  onToggleInspect,
+  panels,
+}: {
+  onToggleSidebar?: () => void;
+  onToggleInspect?: () => void;
+  panels?: Record<PanelSide, boolean>;
+}) {
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-zinc-100 px-4 dark:border-zinc-800">
       <div className="flex items-center gap-2">
-        <button aria-label="Show chats" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 md:hidden dark:hover:bg-zinc-800" onClick={onToggleSidebar} type="button">
+        <button aria-label={panels?.left ? "Hide chats" : "Show chats"} aria-pressed={panels ? panels.left : undefined} className={toggleClass} onClick={onToggleSidebar} type="button">
           <PanelLeft className="size-4" />
         </button>
         <Logo className="size-6" />
@@ -39,7 +54,13 @@ export function Header({ onToggleSidebar, onToggleInspect }: { onToggleSidebar?:
         <a className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-zinc-600 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" href={REPO_URL} rel="noreferrer" target="_blank">
           <GithubMark className="size-3.5" /> <span className="max-[359px]:sr-only">GitHub</span>
         </a>
-        <button aria-label="Show how answers were made" className="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800" onClick={onToggleInspect} type="button">
+        <button
+          aria-label={panels?.right ? "Hide how answers were made" : "Show how answers were made"}
+          aria-pressed={panels ? panels.right : undefined}
+          className={toggleClass}
+          onClick={onToggleInspect}
+          type="button"
+        >
           <PanelRight className="size-4" />
         </button>
       </div>

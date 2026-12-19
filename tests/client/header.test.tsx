@@ -24,3 +24,16 @@ it("offers the chart-style switch, with Recharts chosen", () => {
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   expect(html).toMatch(/aria-pressed="true"[^>]*>Recharts</);
 });
+
+it("labels the panel toggles by their state", () => {
+  const html = renderToStaticMarkup(<Header panels={{ left: true, right: false }} />);
+  expect(html).toMatch(/<button[^>]*aria-label="Hide chats"[^>]*aria-pressed="true"/);
+  expect(html).toMatch(/<button[^>]*aria-label="Show how answers were made"[^>]*aria-pressed="false"/);
+});
+
+it("shows both panel toggles on every screen size", () => {
+  const html = renderToStaticMarkup(<Header panels={{ left: true, right: true }} />);
+  const toggles = html.match(/<button[^>]*aria-label="Hide (chats|how answers were made)"[^>]*>/g) ?? [];
+  expect(toggles).toHaveLength(2);
+  for (const t of toggles) expect(t).not.toMatch(/\b(md|lg):hidden\b/);
+});
