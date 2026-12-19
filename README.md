@@ -50,13 +50,22 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 - **The model never sees the whole dataset.** It sees a description of the seven tables and gets one tool, `run_query`, which runs read-only SQL against an embedded DuckDB. Only the query results (at most 200 rows) go back to the model.
 - **Suggested follow-ups.** After each answer, three next questions appear as pills above the input. They come from a separate small model call (`/api/suggest`) that sees the question and the first rows of the result, so it suggests drill-downs instead of repeating the answer.
 - **Prompt history.** Press the up arrow in the input to walk back through your earlier prompts, and the down arrow to come forward again.
-- **Every answer can be checked.** The "How this was answered" panel shows each query's SQL, row count, timing and raw result rows.
+- **Every answer can be checked.** The "How this was answered" panel shows each query's SQL, row count, timing and raw result rows, for every answer in the chat. It scrolls along as you scroll the chat.
 - **Charts drawn with [Recharts](https://recharts.org).** The model still writes OpenUI's `Chart`, with one extra format, `"currency"`, for money. The app draws it with Recharts in its own style: the leading bar highlighted, an average line, and money shown as R$ 1.26M. For now a **Charts: Recharts | OpenUI** switch in the header lets you compare it with OpenUI's own chart. Each thumbs-up or thumbs-down records which style you saw. The switch is temporary and will go once the Recharts version has proved itself.
-- **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting. On large screens (1536px and wider) the chat column and side panels grow to use the space, and on phones the side panels open as drawers.
+- **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting. You can resize the side panels by dragging their edges, or hide them with the buttons in the header, and the layout is remembered in your browser. On large screens (1536px and wider) the chat column and side panels start wider, and on phones the side panels open as drawers.
 
-## What's new in v1.0.0.6
+## What's new in v1.0.0.7
 
-This release brings in two pull requests ([#5](https://github.com/kamlau024/OpenUI-Data-Chat/pull/5) and [#6](https://github.com/kamlau024/OpenUI-Data-Chat/pull/6)).
+This release brings in one pull request ([#7](https://github.com/kamlau024/OpenUI-Data-Chat/pull/7)).
+
+- **Resizable side panels.** Drag the edge of the chat list or the "How this was answered" panel to make it wider or narrower, or focus the edge and use the arrow keys. Double-click the edge to reset it. The chat column always keeps at least 360px.
+- **Collapsible side panels.** The two panel icons in the header hide and show the panels. On phones they still open the panels as drawers.
+- **Remembered per browser.** Panel widths and whether each panel is hidden are saved in this browser and come back on your next visit.
+- **A running log of how each answer was made.** The right panel keeps every answer's queries, oldest first, each under its question, instead of showing only one. Scroll the chat back to an earlier answer and the panel scrolls to its queries. Scrolling the panel doesn't move the chat. A new question makes the panel follow the new answer.
+
+## v1.0.0.6
+
+This release brought in two pull requests ([#5](https://github.com/kamlau024/OpenUI-Data-Chat/pull/5) and [#6](https://github.com/kamlau024/OpenUI-Data-Chat/pull/6)).
 
 - **No made-up chart data.** Asking for the same dashboard twice in one chat could draw flat R$ 0 trend lines: the model reused the cut-down results kept from the earlier answer and filled the gaps with zeros. Cut-down results now say they are only a sample, and the model runs its queries again instead of reusing them.
 - **Dashboards survive failed queries.** The model is told what SQL this app can't run (`PIVOT … IN (subquery)`, JSON functions, `to_char`, `initcap`), to write one simple query per chart or table, and to run independent queries together. A failed query is fixed and run again, with 6 steps per answer instead of 5. If queries still fail, the answer says so and suggests a simpler question, instead of drawing empty charts or claiming it can't reach the data. In testing, 24 of 24 dashboards drew their charts.
@@ -102,7 +111,8 @@ This release brought in two pull requests ([#3](https://github.com/kamlau024/Ope
 | `lib/observability/` | What is recorded in Langfuse, masking and the automatic checks |
 | `lib/evals/judge.ts` | The AI judge: its prompt, model and rules |
 | `lib/ai/` | System prompt, `run_query` tool, history trimming and validation |
-| `components/chat/`, `components/inspect/` | The app shell, the conversation and the inspect panel |
+| `components/chat/`, `components/inspect/` | The app shell, the conversation, the resizable side panels and the inspect panel's running answer log |
+| `lib/client/panels.ts`, `lib/client/answer-in-view.ts` | Panel width limits and saved layout, and which answer the chat is showing |
 | `components/kokonutui/` | Kokonut UI components, copied in by the shadcn CLI |
 | `components/charts/`, `components/openui/` | Our versions of OpenUI's `Chart` (drawn with Recharts, with a currency format) and `Text` (with bigger sizes) |
 | `scripts/prepare-data.ts` | One-off conversion of the raw CSVs to `data/olist/*.parquet` |
