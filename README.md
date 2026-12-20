@@ -54,37 +54,9 @@ It also has the traps real data has. Each order gets a new customer ID, a few mo
 - **Charts drawn with [Recharts](https://recharts.org).** The model still writes OpenUI's `Chart`, with one extra format, `"currency"`, for money. The app draws it with Recharts in its own style: the leading bar highlighted, an average line, and money shown as R$ 1.26M. For now a **Charts: Recharts | OpenUI** switch in the header lets you compare it with OpenUI's own chart. Each thumbs-up or thumbs-down records which style you saw. The switch is temporary and will go once the Recharts version has proved itself.
 - **A UI that looks like a product,** built from the free [Kokonut UI](https://kokonutui.com) AI components: chat, tool calls, text loading and suggestions. Light and dark mode follow your system setting. You can resize the side panels by dragging their edges, or hide them with the buttons in the header, and the layout is remembered in your browser. On large screens (1536px and wider) the chat column and side panels start wider, and on phones the side panels open as drawers.
 
-## What's new in v1.0.0.7
+## Release notes
 
-This release brings in one pull request ([#7](https://github.com/kamlau024/OpenUI-Data-Chat/pull/7)).
-
-- **Resizable side panels.** Drag the edge of the chat list or the "How this was answered" panel to make it wider or narrower, or focus the edge and use the arrow keys. Double-click the edge to reset it. The chat column always keeps at least 360px.
-- **Collapsible side panels.** The two panel icons in the header hide and show the panels. On phones they still open the panels as drawers.
-- **Remembered per browser.** Panel widths and whether each panel is hidden are saved in this browser and come back on your next visit.
-- **A running log of how each answer was made.** The right panel keeps every answer's queries, oldest first, each under its question, instead of showing only one. Scroll the chat back to an earlier answer and the panel scrolls to its queries. Scrolling the panel doesn't move the chat. A new question makes the panel follow the new answer.
-- **Tables no longer vanish.** When the model wrote a table's rows in the wrong form, the whole table dropped out of the answer with a console error. The table now draws those rows, and the model is shown the right form.
-
-## v1.0.0.6
-
-This release brought in two pull requests ([#5](https://github.com/kamlau024/OpenUI-Data-Chat/pull/5) and [#6](https://github.com/kamlau024/OpenUI-Data-Chat/pull/6)).
-
-- **No made-up chart data.** Asking for the same dashboard twice in one chat could draw flat R$ 0 trend lines: the model reused the cut-down results kept from the earlier answer and filled the gaps with zeros. Cut-down results now say they are only a sample, and the model runs its queries again instead of reusing them.
-- **Dashboards survive failed queries.** The model is told what SQL this app can't run (`PIVOT … IN (subquery)`, JSON functions, `to_char`, `initcap`), to write one simple query per chart or table, and to run independent queries together. A failed query is fixed and run again, with 6 steps per answer instead of 5. If queries still fail, the answer says so and suggests a simpler question, instead of drawing empty charts or claiming it can't reach the data. In testing, 24 of 24 dashboards drew their charts.
-- **Big KPI numbers.** `Text` now also takes the sizes `xl`, `2xl` and `3xl`, which the model writes for a headline number. They used to cause a parser error and show the number at normal size; now they draw as large as a `Title`.
-- **Release notes and screenshots match the version.** This README and the screenshots are updated in the same pull request that sets the version, so they always match what is deployed.
-
-## v1.0.0.4
-
-This release brought in two pull requests ([#3](https://github.com/kamlau024/OpenUI-Data-Chat/pull/3) and [#4](https://github.com/kamlau024/OpenUI-Data-Chat/pull/4)).
-
-- **Charts drawn with Recharts.** Bars highlight the leader and show an average line, horizontal bars take over when names are long or there are many of them, and pie slices are labelled with their share. A **Charts: Recharts | OpenUI** switch in the header (in the Chats drawer on phones) lets you compare the two styles, and your choice is remembered in this browser. Ratings record which style you saw.
-- **Money in charts.** `Chart` takes a new format, `"currency"`, so axes and labels read R$ 1.26M and hover cards R$ 1,258,681.
-- **Trends per state or category.** The model charts the top 5 groups, one line each, from a single pivoted query, instead of handing back rows the chart can't use.
-- **Dashboards finish.** A request for a full dashboard used to run out of room halfway: the layout arrived but the data didn't, leaving empty cards. Answers now have more room, the model keeps dashboards to four charts or tables with rounded numbers, and the last step is always kept for writing.
-- **No blank answers.** If the model replies in plain sentences instead of OpenUI Lang, the sentences are shown instead of nothing.
-- **Chats don't get stuck.** A saved tool call with an unexpected name used to make every later question in that chat fail. It is now dropped (and logged) instead.
-- **More room on wide screens.** The chat column and both side panels are wider at 1536px and up.
-- **Evals.** Two new cases: monthly sales per state, and the full dashboard, which fails if any chart or table is missing its data.
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture
 
@@ -99,12 +71,14 @@ This release brought in two pull requests ([#3](https://github.com/kamlau024/Ope
 
 1. The browser posts the chat to `/api/chat`.
 2. The route checks input size and the rate limit, then calls the model with the OpenUI system prompt, a description of the tables and how they join, and the `run_query` tool.
-3. The model can call `run_query({ sql, purpose })`, and has at most 6 steps per answer. The last step can't call the tool, so there is always one left to write the answer. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
+3. The model can call `run_query({ sql, purpose })`, and has at most 6 steps per answer. The last step can't call the tool, so there is always one left to write the answer. After a step with a failed query, the next step must query again. A result whose columns differ only by a number (`state_1`, `state_2`) is sent back as an error, so the model names each column after what it holds. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
 4. The model writes its answer in OpenUI Lang, and the browser renders it as it arrives.
+5. The server checks the finished answer. If it uses data it never wrote, or a data list whose numbers are all 0, and at least 2 steps are left, the model is sent back once to query and write the whole answer again. The rewrite streams into the same reply and replaces the first answer.
+6. Once an answer is finished, the browser puts back charts the model wrote under other names than the layout lists, and leaves out any card whose data never arrived.
 
 | Path | What's there |
 | --- | --- |
-| `app/api/chat/route.ts` | Chat endpoint: validation, rate limit, `streamText` |
+| `app/api/chat/route.ts` | Chat endpoint: validation, rate limit, `streamText`, and the answer check and redo |
 | `app/api/suggest/route.ts` | Three follow-up questions per answer (`generateText` with a schema) |
 | `lib/data/` | `DataSource` interface and the DuckDB implementation |
 | `lib/data/dataset.ts` | Everything specific to the dataset: tables, join rules, starter questions |
@@ -112,6 +86,8 @@ This release brought in two pull requests ([#3](https://github.com/kamlau024/Ope
 | `lib/observability/` | What is recorded in Langfuse, masking and the automatic checks |
 | `lib/evals/judge.ts` | The AI judge: its prompt, model and rules |
 | `lib/ai/` | System prompt, `run_query` tool, history trimming and validation |
+| `lib/ai/steps.ts`, `lib/ai/answer-check.ts`, `lib/ai/redo.ts` | Step rules (retry after a failed query, last step writes), the check on a finished answer, and the one redo |
+| `lib/client/missing-data.ts` | Repairs a finished answer in the browser: reattaches misnamed charts and drops cards with missing data |
 | `components/chat/`, `components/inspect/` | The app shell, the conversation, the resizable side panels and the inspect panel's running answer log |
 | `lib/client/panels.ts`, `lib/client/answer-in-view.ts` | Panel width limits and saved layout, and which answer the chat is showing |
 | `components/kokonutui/` | Kokonut UI components, copied in by the shadcn CLI |

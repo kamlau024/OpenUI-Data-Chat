@@ -1,10 +1,13 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, type ModelMessage, type UIMessage, type UIMessageChunk, type UIMessageStreamWriter } from "ai";
 import { after } from "next/server";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { trimHistory } from "@/lib/ai/history";
 import { dropForeignToolCalls, MAX_BODY_BYTES, validateHistory, validateShapes } from "@/lib/ai/validate";
 import { runQueryTool, type RunQueryOutput } from "@/lib/ai/run-query-tool";
+import { checkAnswer } from "@/lib/ai/answer-check";
+import { prefixIds, redoNote, shouldRedo } from "@/lib/ai/redo";
+import { planStep } from "@/lib/ai/steps";
 import { config } from "@/lib/config";
 import { getDataSource } from "@/lib/data";
 import { flushLangfuse } from "@/lib/observability/langfuse";
@@ -95,47 +98,118 @@ export async function POST(req: Request) {
   const trace = startAnswerTrace(messages.filter((m) => m.role === "user").map(textOf));
   let steps: Step[] = [];
   let partial = "";
+  // The trace keeps the first finish it gets, so a stop or failure isn't overwritten later.
+  const finish = (a: Parameters<NonNullable<typeof trace>["finish"]>[0]) => trace?.finish(a);
+  const max = config.MAX_TOOL_STEPS;
 
-  const answer = () =>
-    streamText({
-      model: openai(config.openaiModel()),
-      system,
-      messages: modelMessages,
-      tools: { run_query: runQueryTool },
-      stopWhen: stepCountIs(config.MAX_TOOL_STEPS),
-      // The last step writes the answer: without this the model can spend every step on queries and never reply.
-      prepareStep: ({ stepNumber }: { stepNumber: number }) =>
-        stepNumber >= config.MAX_TOOL_STEPS - 1 ? { toolChoice: "none" as const } : undefined,
-      maxOutputTokens: config.MAX_OUTPUT_TOKENS,
-      abortSignal: req.signal, // Stop in the browser also stops paying for the answer
-      experimental_telemetry: trace?.telemetry,
-      onStepFinish: (step) => {
-        steps = [...steps, step];
-        partial = "";
-      },
-      onChunk: ({ chunk }) => {
-        if (chunk.type === "text-delta") partial += chunk.text;
-      },
-      onFinish: (event) =>
-        trace?.finish({ ...summarize(event.steps), outcome: "completed", cutOff: event.finishReason === "length" }),
-      onAbort: () => trace?.finish({ ...summarize(steps, partial), outcome: "stopped" }),
-      onError: ({ error }) => {
-        console.error("[chat] stream error", error);
-        trace?.finish({ ...summarize(steps, partial), outcome: "failed" });
-      },
-    });
-  const result = trace ? trace.run(answer) : answer();
+  /** One model call. A redo starts at the reply's step `offset`, after the first call's steps. */
+  const call = (callMessages: ModelMessage[], offset: number, before: Step[]) => {
+    const run = () =>
+      streamText({
+        model: openai(config.openaiModel()),
+        system,
+        messages: callMessages,
+        tools: { run_query: runQueryTool },
+        stopWhen: stepCountIs(max - offset),
+        // The last step writes the answer; a step after a failed query must query again (see planStep).
+        prepareStep: (o) => planStep({ stepNumber: o.stepNumber + offset, steps: [...before, ...o.steps] }, max),
+        maxOutputTokens: config.MAX_OUTPUT_TOKENS,
+        abortSignal: req.signal, // Stop in the browser also stops paying for the answer
+        experimental_telemetry: trace?.telemetry,
+        onStepFinish: (step) => {
+          steps = [...steps, step];
+          partial = "";
+        },
+        onChunk: ({ chunk }) => {
+          if (chunk.type === "text-delta") partial += chunk.text;
+        },
+        onAbort: () => finish({ ...summarize(steps, partial), outcome: "stopped" }),
+        onError: ({ error }) => {
+          console.error("[chat] stream error", error);
+          finish({ ...summarize(steps, partial), outcome: "failed" });
+        },
+      });
+    return trace ? trace.run(run) : run();
+  };
+
+  // The first answer streams as it's written. If it then fails the check (data never
+  // written, or all zeros), the model is sent back once to query and rewrite; the
+  // browser shows an answer's latest text, so the redo replaces the first answer.
+  const ERROR_TEXT = "Something went wrong answering that. Please try again.";
+  // Hides the model provider's error text and tool errors from the visitor (the SDK's redaction follows onError).
+  const onError = () => ERROR_TEXT;
+
+  const stream = createUIMessageStream({
+    execute: async ({ writer }) => {
+      try {
+        await answerWithCheck(writer);
+      } catch (error) {
+        if (req.signal.aborted) return; // The visitor stopped it; onAbort already recorded that.
+        throw error;
+      }
+    },
+    onError: () => ERROR_TEXT,
+  });
+
+  /** The first answer, then one redo if it fails the check and there are steps left. */
+  async function answerWithCheck(writer: UIMessageStreamWriter) {
+    const first = call(modelMessages, 0, []);
+    await copy(first.toUIMessageStream({ sendFinish: false, onError }), writer);
+    const firstSteps = (await first.steps) as Step[];
+    const firstReason = await first.finishReason;
+    const firstText = firstSteps.findLast((s) => s.text.trim())?.text ?? "";
+    const check = checkAnswer(firstText);
+    // A broken answer has already shown its error; a cut-off one fails for want of room, not of data.
+    const redoable = firstReason !== "error" && firstReason !== "length" && !req.signal.aborted;
+    if (check.ok || !redoable || !shouldRedo({ stepsUsed: firstSteps.length, maxSteps: max, check })) {
+      writer.write({ type: "finish", finishReason: firstReason });
+      finish({ ...summarize(firstSteps), outcome: "completed", cutOff: firstReason === "length" });
+      return;
+    }
+
+    const { messages: answered } = await first.response;
+    const second = call([...modelMessages, ...answered, { role: "user", content: redoNote(check.problems) }], firstSteps.length, firstSteps);
+    await copy(prefixIds(second.toUIMessageStream({ sendStart: false, sendFinish: false, onError }), "redo-"), writer);
+    const all = [...firstSteps, ...((await second.steps) as Step[])];
+    const reason = await second.finishReason;
+    const redoText = all.slice(firstSteps.length).findLast((s) => s.text.trim())?.text ?? "";
+    if (reason === "length" || (reason !== "error" && !redoText.trim())) {
+      // The redo ran out of room or wrote nothing: show the first answer again rather than half of one.
+      keepFirst(writer, firstText);
+      writer.write({ type: "finish", finishReason: firstReason });
+      finish({ ...summarize(all), answer: firstText, outcome: "completed", cutOff: false, redo: check.problems });
+      return;
+    }
+    writer.write({ type: "finish", finishReason: reason });
+    finish({ ...summarize(all), outcome: "completed", cutOff: false, redo: check.problems });
+  }
+
+  /** Copies a model call's stream into the reply, in order: the next write waits until it has all gone out. */
+  async function copy(from: ReadableStream<UIMessageChunk>, writer: UIMessageStreamWriter) {
+    for (const reader = from.getReader(); ; ) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      writer.write(value);
+    }
+  }
+
+  /** Writes the first answer as a new last step, which the browser shows in place of the cut-off redo. */
+  function keepFirst(writer: UIMessageStreamWriter, text: string) {
+    const id = "kept-first";
+    writer.write({ type: "start-step" });
+    writer.write({ type: "text-start", id });
+    writer.write({ type: "text-delta", id, delta: text });
+    writer.write({ type: "text-end", id });
+    writer.write({ type: "finish-step" });
+  }
 
   if (trace) {
     after(async () => {
       // Only counts if nothing above ran, such as when the connection dropped.
-      trace.finish({ ...summarize(steps, partial), outcome: "stopped" });
+      finish({ ...summarize(steps, partial), outcome: "stopped" });
       await flushLangfuse();
     });
   }
 
-  return result.toUIMessageStreamResponse({
-    headers: trace ? { [TRACE_HEADER]: trace.traceId } : undefined,
-    onError: () => "Something went wrong answering that. Please try again.",
-  });
+  return createUIMessageStreamResponse({ stream, headers: trace ? { [TRACE_HEADER]: trace.traceId } : undefined });
 }

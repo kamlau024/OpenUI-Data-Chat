@@ -41,3 +41,39 @@ describe("executeRunQuery", () => {
     expect("error" in out && out.error).toMatch(/Sub-Category/);
   });
 });
+
+describe("numbered pivot columns", () => {
+  const ds = (columns: string[]) =>
+    ({ runReadOnlyQuery: async () => ({ columns, rows: [Object.fromEntries(columns.map((c) => [c, 1]))], rowCount: 1, truncated: false, durationMs: 1 }) }) as unknown as DataSource;
+  const run = (columns: string[]) => executeRunQuery(ds(columns), { sql: "SELECT 1", purpose: "x" });
+
+  it("rejects columns numbered instead of named, since nobody can tell which state each holds", async () => {
+    const out = await run(["month", "state_1_sales", "state_2_sales", "state_3_sales"]);
+    expect("error" in out && out.error).toMatch(/state_1_sales/);
+    expect("error" in out && out.error).toMatch(/AS "São Paulo"/);
+  });
+
+  it.each([
+    [["month", "cat_1_review", "cat_2_review"]],
+    [["month", "category1", "category2"]],
+    [["month", "top_1", "top_2"]],
+    [["month", "sales_1", "sales_2", "sales_3"]],
+    [["month", "value1", "value2"]],
+  ])("rejects other numbered groups: %j", async (columns) => {
+    expect("error" in (await run(columns))).toBe(true);
+  });
+
+  it.each([
+    [["month", "São Paulo", "Rio de Janeiro"]],
+    [["state", "sales", "review_score"]],
+    [["category", "2017", "2018"]],
+    [["month", "q1_sales", "q2_sales"]],
+    [["state", "review_score", "delivery_days"]],
+    [["month", "state_1_sales"]],
+    [["state", "sales_2017", "sales_2018"]],
+    [["category", "month_1", "month_2"]],
+    [["state", "week1", "week2"]],
+  ])("keeps ordinary or meaningful names: %j", async (columns) => {
+    expect("error" in (await run(columns))).toBe(false);
+  });
+});

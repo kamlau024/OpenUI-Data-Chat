@@ -81,6 +81,15 @@ describe("startAnswerTrace", () => {
     expect(flushScores).toHaveBeenCalled();
   });
 
+  it("records why an answer was redone", async () => {
+    turnOn();
+    const { startAnswerTrace, flushLangfuse } = await load();
+    startAnswerTrace(["q"])!.finish({ ...finished, redo: ["trendRows: every value is 0"] });
+    await flushLangfuse();
+    const a = exporter.getFinishedSpans()[0].attributes;
+    expect(JSON.parse(String(a["langfuse.observation.metadata.redo"]))).toEqual(["trendRows: every value is 0"]);
+  });
+
   it("uses Vercel's environment name", async () => {
     turnOn();
     vi.stubEnv("VERCEL_ENV", "production");

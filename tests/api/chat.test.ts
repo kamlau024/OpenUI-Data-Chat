@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeResult, GOOD_ANSWER, queryStep, stoppedResult, textStep, ZERO_ANSWER } from "../fixtures/stream";
 
 const checkRateLimit = vi.fn();
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: (ip: string) => checkRateLimit(ip), getLimiters: () => null }));
@@ -20,7 +21,7 @@ describe("POST /api/chat", () => {
   beforeEach(() => {
     checkRateLimit.mockReset();
     streamText.mockReset();
-    streamText.mockReturnValue({ toUIMessageStreamResponse: () => new Response("stream") });
+    streamText.mockReturnValue(fakeResult([textStep("fine")]));
   });
 
   it("returns 429 with retryAfterSec when rate limited, keyed by the client IP", async () => {
@@ -81,10 +82,104 @@ describe("POST /api/chat", () => {
     checkRateLimit.mockResolvedValue({ ok: true });
     const { POST } = await import("@/app/api/chat/route");
     await POST(post({ messages: [userMsg("build me a dashboard")] }));
-    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number }) => unknown };
-    expect(opts.prepareStep({ stepNumber: 0 })).toBeUndefined();
-    expect(opts.prepareStep({ stepNumber: 4 })).toBeUndefined();
-    expect(opts.prepareStep({ stepNumber: 5 })).toEqual({ toolChoice: "none" });
+    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number; steps: unknown[] }) => unknown };
+    expect(opts.prepareStep({ stepNumber: 0, steps: [] })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 4, steps: [] })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 5, steps: [] })).toEqual({ toolChoice: "none" });
+  });
+
+  it("makes the model query again after a failed query, instead of answering without that data", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    await POST(post({ messages: [userMsg("build me a dashboard")] }));
+    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number; steps: unknown[] }) => unknown };
+    const failedStep = { toolResults: [{ toolName: "run_query", output: { error: "Binder Error", sql: "select …" } }] };
+    expect(opts.prepareStep({ stepNumber: 1, steps: [failedStep] })).toEqual({ toolChoice: "required" });
+  });
+});
+
+describe("POST /api/chat answer check and redo", () => {
+  beforeEach(() => {
+    checkRateLimit.mockReset();
+    checkRateLimit.mockResolvedValue({ ok: true });
+    streamText.mockReset();
+  });
+  const ask = async () => {
+    const { POST } = await import("@/app/api/chat/route");
+    const req = post({ messages: [userMsg("build me a dashboard")] });
+    const res = await POST(req);
+    return { req, body: await res.text() };
+  };
+  type Opts = { messages: { role: string; content: unknown }[]; abortSignal: AbortSignal; prepareStep: (a: { stepNumber: number; steps: unknown[] }) => unknown };
+
+  it("runs one call when the answer passes the check", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), textStep(GOOD_ANSWER)]));
+    await ask();
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it("redoes once when the answer fails the check, telling the model what failed", async () => {
+    streamText.mockReturnValueOnce(fakeResult([queryStep(), textStep(ZERO_ANSWER)])).mockReturnValueOnce(fakeResult([queryStep(), textStep(GOOD_ANSWER)]));
+    const { req, body } = await ask();
+    expect(streamText).toHaveBeenCalledTimes(2);
+    const second = streamText.mock.calls[1][0] as Opts;
+    const note = second.messages.at(-1)!;
+    expect(note.role).toBe("user");
+    expect(JSON.stringify(note.content)).toContain("every value is 0");
+    expect(second.abortSignal).toBe(req.signal);
+    // The first call used 2 steps, so the redo's step 0 is the reply's step 2, and its step 3 is the reply's last (5).
+    expect(second.prepareStep({ stepNumber: 0, steps: [] })).toBeUndefined();
+    expect(second.prepareStep({ stepNumber: 3, steps: [] })).toEqual({ toolChoice: "none" });
+    // One reply: one start and one finish, and the redo's text under its own ids.
+    expect(body.match(/"type":"start"/g)).toHaveLength(1);
+    expect(body.match(/"type":"finish"/g)).toHaveLength(1);
+    expect(body).toContain('"id":"redo-0"');
+  });
+
+  it("doesn't redo when fewer than two steps are left", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), queryStep(), queryStep(), queryStep(), textStep(ZERO_ANSWER)]));
+    const { body } = await ask();
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(body.match(/"type":"finish"/g)).toHaveLength(1);
+  });
+
+  it("tells the visitor plainly when the model fails, and doesn't redo a broken answer", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), textStep(ZERO_ANSWER)], "error"));
+    const { body } = await ask();
+    expect(body).toContain("Something went wrong answering that. Please try again.");
+    expect(body).not.toContain("An error occurred.");
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the model's error text in a redo too", async () => {
+    streamText.mockReturnValueOnce(fakeResult([queryStep(), textStep(ZERO_ANSWER)])).mockReturnValueOnce(fakeResult([queryStep()], "error"));
+    const { body } = await ask();
+    expect(body).toContain("Something went wrong answering that. Please try again.");
+    expect(body).not.toContain("An error occurred.");
+  });
+
+  it("doesn't redo an answer cut off at the length limit", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), textStep(ZERO_ANSWER)], "length"));
+    await ask();
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the first answer back when the redo is cut off, so the visitor isn't left with half an answer", async () => {
+    streamText.mockReturnValueOnce(fakeResult([queryStep(), textStep(ZERO_ANSWER)])).mockReturnValueOnce(fakeResult([queryStep(), textStep("root = Col([c, t])\nc = Chart(")], "length"));
+    const { body } = await ask();
+    const texts = new Map<string, string>();
+    for (const line of body.split("\n").filter((l) => l.startsWith("data: {"))) {
+      const c = JSON.parse(line.slice(6));
+      if (c.type === "text-delta") texts.set(c.id, (texts.get(c.id) ?? "") + c.delta);
+    }
+    expect([...texts.values()].at(-1)).toBe(ZERO_ANSWER);
+    expect(body.match(/"type":"finish"/g)).toHaveLength(1);
+  });
+
+  it("redoes at most once, even if the redo fails the check too", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), textStep(ZERO_ANSWER)]));
+    await ask();
+    expect(streamText).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -93,7 +188,7 @@ describe("POST /api/chat follow-up questions (real wire format)", async () => {
 
   beforeEach(() => {
     checkRateLimit.mockResolvedValue({ ok: true });
-    streamText.mockReturnValue({ toUIMessageStreamResponse: () => new Response("ok") });
+    streamText.mockReturnValue(fakeResult([textStep("ok")]));
   });
 
   it("answers a second question after one that ran a query", async () => {
@@ -159,9 +254,7 @@ describe("POST /api/chat recording", () => {
     startAnswerTrace.mockReturnValue({ traceId: "t".repeat(32), telemetry: { isEnabled: true }, run: (fn: () => unknown) => fn(), finish });
     checkRateLimit.mockResolvedValue({ ok: true });
     streamText.mockReset();
-    streamText.mockReturnValue({
-      toUIMessageStreamResponse: (o?: { headers?: Record<string, string> }) => new Response("stream", { headers: o?.headers }),
-    });
+    streamText.mockReturnValue(fakeResult(steps));
   });
 
   const ask = async (messages: unknown[] = [userMsg("profit?")]) => {
@@ -184,7 +277,7 @@ describe("POST /api/chat recording", () => {
     expect(res.headers.has("x-trace-id")).toBe(false);
     expect(opts.experimental_telemetry).toBeUndefined();
     expect(later).toHaveLength(0);
-    expect(() => opts.onFinish({ steps })).not.toThrow();
+    await expect(res.text()).resolves.toContain("the answer");
   });
 
   it("passes every question to the recorder, and never the visitor's address", async () => {
@@ -194,15 +287,32 @@ describe("POST /api/chat recording", () => {
   });
 
   it("records the final text and the query results when the answer finishes", async () => {
-    const { opts } = await ask();
-    opts.onFinish({ steps, finishReason: "stop" });
+    const { res } = await ask();
+    await res.text();
     const outputs = [{ sql: "SELEC", error: "The model called the tool with invalid input" }, row];
     expect(finish).toHaveBeenCalledWith({ answer: "the answer", outputs, outcome: "completed", cutOff: false });
-    opts.onFinish({ steps, finishReason: "length" });
-    expect(finish.mock.calls[1][0].cutOff).toBe(true);
+  });
+
+  it("records an answer cut off at the length limit", async () => {
+    streamText.mockReturnValue(fakeResult(steps, "length"));
+    const { res } = await ask();
+    await res.text();
+    expect(finish.mock.calls[0][0].cutOff).toBe(true);
+  });
+
+  it("records a redone answer: the redo's text, both rounds' queries, and why", async () => {
+    streamText.mockReturnValueOnce(fakeResult([queryStep(), textStep(ZERO_ANSWER)])).mockReturnValueOnce(fakeResult([queryStep(), textStep(GOOD_ANSWER)]));
+    const { res } = await ask();
+    await res.text();
+    expect(finish).toHaveBeenCalledTimes(1);
+    const recorded = finish.mock.calls[0][0];
+    expect(recorded.answer).toBe(GOOD_ANSWER);
+    expect(recorded.outputs).toHaveLength(2);
+    expect(recorded.redo).toEqual(["trendRows: every value is 0"]);
   });
 
   it("keeps the text written before a stop", async () => {
+    streamText.mockReturnValue(stoppedResult());
     const { opts } = await ask();
     opts.onStepFinish(steps[0]);
     opts.onChunk({ chunk: { type: "text-delta", text: "half an " } });
@@ -217,6 +327,7 @@ describe("POST /api/chat recording", () => {
   });
 
   it("records stopped and failed answers as such", async () => {
+    streamText.mockReturnValue(stoppedResult());
     const { opts } = await ask();
     opts.onStepFinish(steps[0]);
     opts.onAbort({ steps: steps.slice(0, 1) });

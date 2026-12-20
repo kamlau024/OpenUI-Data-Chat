@@ -14,7 +14,12 @@ export type RecordedQuery =
 export type AnswerRecord = {
   input: { question: string; earlierQuestions: string[] };
   output: string;
-  metadata: { outcome: Outcome; /** Ran out of room before it finished. */ cutOff: boolean; queries: RecordedQuery[] };
+  metadata: {
+    outcome: Outcome;
+    /** Ran out of room before it finished. */ cutOff: boolean;
+    queries: RecordedQuery[];
+    /** Why the first answer failed the check and was written again, when it was. */ redo?: string[];
+  };
 };
 
 /**
@@ -34,6 +39,7 @@ export function buildRecord(args: {
   outputs: RunQueryOutput[];
   outcome: Outcome;
   cutOff?: boolean;
+  redo?: string[];
 }): AnswerRecord {
   const { question, echo, echoNumber } = createMasker(args.questions);
   const asked = args.questions.map(question);
@@ -65,6 +71,6 @@ export function buildRecord(args: {
   return {
     input: { question: asked.at(-1) ?? "", earlierQuestions: asked.slice(0, -1).slice(-config.RECORD_EARLIER_QUESTIONS) },
     output: maskText(args.answer),
-    metadata: { outcome: args.outcome, cutOff: args.cutOff ?? false, queries },
+    metadata: { outcome: args.outcome, cutOff: args.cutOff ?? false, queries, ...(args.redo ? { redo: args.redo.map(maskText) } : {}) },
   };
 }
