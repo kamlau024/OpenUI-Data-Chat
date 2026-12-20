@@ -16,7 +16,7 @@ export type AnswerTrace = {
   /** Runs `fn` so the AI SDK's entries land under this answer. */
   run<T>(fn: () => T): T;
   /** Records and scores the answer. Only the first call counts. */
-  finish(a: { answer: string; outputs: RunQueryOutput[]; outcome: Outcome; cutOff?: boolean }): void;
+  finish(a: { answer: string; outputs: RunQueryOutput[]; outcome: Outcome; cutOff?: boolean; redo?: string[] }): void;
 };
 
 const logFailure = (what: string, error: unknown) =>
@@ -35,11 +35,11 @@ export function startAnswerTrace(questions: string[]): AnswerTrace | null {
       traceId: entry.traceId,
       telemetry: { isEnabled: true, recordInputs: false, recordOutputs: false, tracer: recorder.tracer },
       run: (fn) => context.with(inside, fn),
-      finish({ answer, outputs, outcome, cutOff }) {
+      finish({ answer, outputs, outcome, cutOff, redo }) {
         if (done) return;
         done = true;
         try {
-          const record = buildRecord({ questions, answer, outputs, outcome, cutOff });
+          const record = buildRecord({ questions, answer, outputs, outcome, cutOff, redo });
           entry.update(record);
           for (const score of autoScores(record, answer)) {
             recorder.client.score.create({

@@ -90,6 +90,16 @@ describe("groupAnswers", async () => {
     expect(answers[0].queries.map((x) => x.id)).toEqual(["s1-c", "s2-c"]);
   });
 
+  it("groups a redone reply into one answer showing the redo's text and both rounds' queries", () => {
+    const first = { id: "s2", role: "assistant", content: "first answer" } as Message;
+    const redo = { id: "s4", role: "assistant", content: "redone answer" } as Message;
+    const msgs = [q("q1"), asst("s1"), toolMsg("s1-c", JSON.stringify(result)), first, asst("s3"), toolMsg("s3-c", JSON.stringify(result)), redo];
+    const answers = groupAnswers(msgs);
+    expect(answers).toHaveLength(1);
+    expect(answers[0]).toMatchObject({ content: "redone answer", afterUserId: "q1" });
+    expect(answers[0].queries.map((x) => x.id)).toEqual(["s1-c", "s3-c"]);
+  });
+
   it("keeps separate turns separate", () => {
     const msgs = [q("q1"), { id: "a1", role: "assistant", content: "one" } as Message, q("q2"), { id: "a2", role: "assistant", content: "two" } as Message];
     expect(groupAnswers(msgs).map((a) => [a.id, a.content])).toEqual([["a1", "one"], ["a2", "two"]]);

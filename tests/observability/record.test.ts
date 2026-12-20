@@ -8,6 +8,11 @@ const ok = (rows: Record<string, string | number>[], sql = "SELECT 1"): RunQuery
 const base = { answer: "fine", outputs: [], outcome: "completed" as const };
 
 describe("buildRecord", () => {
+  it("records why an answer was redone, and nothing when it wasn't", () => {
+    expect(buildRecord({ ...base, questions: ["q"], redo: ["trendRows: every value is 0"] }).metadata.redo).toEqual(["trendRows: every value is 0"]);
+    expect(buildRecord({ ...base, questions: ["q"] }).metadata).not.toHaveProperty("redo");
+  });
+
   it("keeps the last question and up to three earlier ones, oldest first", () => {
     const r = buildRecord({ ...base, questions: ["a", "b", "c", "d", "e"] });
     expect(r.input).toEqual({ question: "e", earlierQuestions: ["b", "c", "d"] });
