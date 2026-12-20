@@ -35,3 +35,19 @@ it("marks the chosen answer active", () => {
 it("falls back to the newest answer when the chosen one is gone", () => {
   expect(activeIds(renderToStaticMarkup(<AnswerLog activeId="deleted" entries={entries} />))).toEqual(["a2"]);
 });
+
+it("labels each question as the prompt, above it", () => {
+  const sections = renderToStaticMarkup(<AnswerLog activeId={null} entries={entries} />).split("<section").slice(1).map(textOf);
+  expect(sections).toHaveLength(2);
+  sections.forEach((text, i) => {
+    expect(text.indexOf("Prompt:")).toBeGreaterThan(-1);
+    expect(text.indexOf("Prompt:")).toBeLessThan(text.indexOf(entries[i].question));
+  });
+});
+
+it("draws a bold border around the active answer only, the same width on every section so nothing shifts", () => {
+  const sections = [...renderToStaticMarkup(<AnswerLog activeId="a1" entries={entries} />).matchAll(/<section[^>]*>/g)].map((m) => m[0]);
+  for (const s of sections) expect(s).toMatch(/\bborder-2\b/);
+  expect(sections[0]).toMatch(/border-indigo-400/);
+  expect(sections[1]).not.toMatch(/border-indigo/);
+});

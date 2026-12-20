@@ -34,22 +34,25 @@ export function AnswerLog({ entries, activeId }: { entries: LogEntry[]; activeId
         return (
           <section
             className={cn(
-              "flex scroll-mt-3 flex-col gap-3 rounded-lg border p-3 transition-colors",
+              "flex scroll-mt-3 flex-col gap-3 rounded-lg border-2 p-3 transition-colors",
               isActive
-                ? "border-indigo-200 bg-white dark:border-indigo-500/40 dark:bg-zinc-950"
+                ? "border-indigo-400 bg-white shadow-sm dark:border-indigo-400/70 dark:bg-zinc-950"
                 : "border-transparent"
             )}
             data-active={isActive ? "true" : undefined}
             data-answer-id={entry.id}
             key={entry.id}
           >
-            <header className="flex items-baseline justify-between gap-2">
-              <p className="min-w-0 truncate font-medium text-[12.5px] text-zinc-700 dark:text-zinc-300" title={entry.question}>
+            <header className="flex flex-col gap-1 border-zinc-200 border-b pb-2.5 dark:border-zinc-800">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-semibold text-[11px] text-indigo-600 uppercase tracking-wide dark:text-indigo-400">Prompt:</span>
+                <span className="shrink-0 text-[11px] text-zinc-400 tabular-nums">
+                  {i + 1} of {entries.length}
+                </span>
+              </div>
+              <p className="line-clamp-2 font-medium text-[13px] text-zinc-900 leading-snug dark:text-zinc-100" title={entry.question}>
                 {entry.question || "Answer"}
               </p>
-              <span className="shrink-0 text-[11px] text-zinc-400 tabular-nums">
-                {i + 1} of {entries.length}
-              </span>
             </header>
             {entry.queries.length === 0 ? (
               <p className="text-[12.5px] text-zinc-500">This answer didn&apos;t query the data.</p>
