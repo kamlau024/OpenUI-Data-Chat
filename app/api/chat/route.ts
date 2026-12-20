@@ -5,6 +5,7 @@ import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { trimHistory } from "@/lib/ai/history";
 import { dropForeignToolCalls, MAX_BODY_BYTES, validateHistory, validateShapes } from "@/lib/ai/validate";
 import { runQueryTool, type RunQueryOutput } from "@/lib/ai/run-query-tool";
+import { planStep } from "@/lib/ai/steps";
 import { config } from "@/lib/config";
 import { getDataSource } from "@/lib/data";
 import { flushLangfuse } from "@/lib/observability/langfuse";
@@ -103,9 +104,8 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools: { run_query: runQueryTool },
       stopWhen: stepCountIs(config.MAX_TOOL_STEPS),
-      // The last step writes the answer: without this the model can spend every step on queries and never reply.
-      prepareStep: ({ stepNumber }: { stepNumber: number }) =>
-        stepNumber >= config.MAX_TOOL_STEPS - 1 ? { toolChoice: "none" as const } : undefined,
+      // The last step writes the answer; a step after a failed query must query again (see planStep).
+      prepareStep: (options) => planStep(options, config.MAX_TOOL_STEPS),
       maxOutputTokens: config.MAX_OUTPUT_TOKENS,
       abortSignal: req.signal, // Stop in the browser also stops paying for the answer
       experimental_telemetry: trace?.telemetry,

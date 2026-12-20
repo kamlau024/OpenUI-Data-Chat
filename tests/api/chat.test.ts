@@ -81,10 +81,19 @@ describe("POST /api/chat", () => {
     checkRateLimit.mockResolvedValue({ ok: true });
     const { POST } = await import("@/app/api/chat/route");
     await POST(post({ messages: [userMsg("build me a dashboard")] }));
-    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number }) => unknown };
-    expect(opts.prepareStep({ stepNumber: 0 })).toBeUndefined();
-    expect(opts.prepareStep({ stepNumber: 4 })).toBeUndefined();
-    expect(opts.prepareStep({ stepNumber: 5 })).toEqual({ toolChoice: "none" });
+    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number; steps: unknown[] }) => unknown };
+    expect(opts.prepareStep({ stepNumber: 0, steps: [] })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 4, steps: [] })).toBeUndefined();
+    expect(opts.prepareStep({ stepNumber: 5, steps: [] })).toEqual({ toolChoice: "none" });
+  });
+
+  it("makes the model query again after a failed query, instead of answering without that data", async () => {
+    checkRateLimit.mockResolvedValue({ ok: true });
+    const { POST } = await import("@/app/api/chat/route");
+    await POST(post({ messages: [userMsg("build me a dashboard")] }));
+    const opts = streamText.mock.calls.at(-1)![0] as { prepareStep: (a: { stepNumber: number; steps: unknown[] }) => unknown };
+    const failedStep = { toolResults: [{ toolName: "run_query", output: { error: "Binder Error", sql: "select …" } }] };
+    expect(opts.prepareStep({ stepNumber: 1, steps: [failedStep] })).toEqual({ toolChoice: "required" });
   });
 });
 
