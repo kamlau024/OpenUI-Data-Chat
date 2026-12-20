@@ -62,6 +62,7 @@ This release brings in one pull request ([#7](https://github.com/kamlau024/OpenU
 - **Collapsible side panels.** The two panel icons in the header hide and show the panels. On phones they still open the panels as drawers.
 - **Remembered per browser.** Panel widths and whether each panel is hidden are saved in this browser and come back on your next visit.
 - **A running log of how each answer was made.** The right panel keeps every answer's queries, oldest first, each under its question, instead of showing only one. Scroll the chat back to an earlier answer and the panel scrolls to its queries. Scrolling the panel doesn't move the chat. A new question makes the panel follow the new answer.
+- **Tables no longer vanish.** When the model wrote a table's rows in the wrong form, the whole table dropped out of the answer with a console error. The table now draws those rows, and the model is shown the right form.
 
 ## v1.0.0.6
 
