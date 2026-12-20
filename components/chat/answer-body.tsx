@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import AIToolCalls, { type ToolCallItem } from "@/components/kokonutui/ai-tool-calls";
 import AITextLoading from "@/components/kokonutui/ai-text-loading";
 import type { QueryActivity } from "@/lib/client/chat-view";
-import { dropMissingData } from "@/lib/client/missing-data";
+import { dropMissingData, reattachOrphans } from "@/lib/client/missing-data";
 import { isProseAnswer } from "@/lib/client/prose";
 
 const STATE: Record<QueryActivity["status"], ToolCallItem["state"]> = {
@@ -33,14 +33,17 @@ function toCall(q: QueryActivity): ToolCallItem {
 
 let parser: ReturnType<typeof createParser> | undefined;
 /**
- * A finished answer without the cards whose data it never wrote. While it
- * streams, a missing name may just not have arrived yet, so it stays as is.
+ * A finished answer with the charts it wrote under other names put back, and
+ * without the cards whose data it never wrote. While it streams, a missing
+ * name may just not have arrived yet, so it stays as is.
  */
 function finished(content: string, streaming: boolean): string {
   if (streaming || !content) return content;
   parser ??= createParser(library.toJSONSchema(), library.root);
   try {
-    return dropMissingData(content, parser.parse(content).meta.unresolved);
+    const first = parser.parse(content).meta;
+    const reattached = reattachOrphans(content, first.unresolved, first.orphaned);
+    return dropMissingData(reattached, parser.parse(reattached).meta.unresolved);
   } catch {
     return content;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropMissingData } from "@/lib/client/missing-data";
+import { dropMissingData, reattachOrphans } from "@/lib/client/missing-data";
 
 const lines = (...l: string[]) => l.join("\n");
 
@@ -44,5 +44,37 @@ describe("dropMissingData", () => {
   it("never drops the root", () => {
     const answer = 'root = Table(["Month"], rows)';
     expect(dropMissingData(answer, ["rows"])).toBe(answer);
+  });
+});
+
+describe("reattachOrphans", () => {
+  const chart = (name: string) => `${name} = Chart("line", [{"month":"2017-01","v":1}], "month")`;
+
+  it("swaps a layout name the answer never wrote for the chart with the same stem", () => {
+    const answer = lines("root = Col([title, stateTrendCard, stateReviewCard, note])", 'title = Title("T")', chart("stateTrendChart"), chart("stateReviewChart"), 'note = Text("n")');
+    const out = reattachOrphans(answer, ["stateTrendCard", "stateReviewCard"], ["stateTrendChart", "stateReviewChart"]);
+    expect(out.split("\n")[0]).toBe("root = Col([title, stateTrendChart, stateReviewChart, note])");
+  });
+
+  it("adds an unused chart with no matching name to the end of the root list", () => {
+    const answer = lines("root = Col([title, overview], 4)", 'title = Title("T")', chart("salesChart"));
+    const out = reattachOrphans(answer, ["overview"], ["salesChart"]);
+    expect(out.split("\n")[0]).toBe("root = Col([title, overview, salesChart], 4)");
+  });
+
+  it("leaves an answer alone when the root is missing nothing", () => {
+    const answer = lines("root = Col([title])", 'title = Title("T")', chart("spare"));
+    expect(reattachOrphans(answer, [], ["spare"])).toBe(answer);
+  });
+
+  it("only puts back charts, tables and cards, not stray text or data", () => {
+    const answer = lines("root = Col([title, gone])", 'title = Title("T")', 'aside = Text("x")', 'rows = [{"a":1}]');
+    expect(reattachOrphans(answer, ["gone"], ["aside", "rows"])).toBe(answer);
+  });
+
+  it("doesn't touch a name inside quotes", () => {
+    const answer = lines('root = Col([Title("stateTrendCard"), stateTrendCard])', chart("stateTrendChart"));
+    const out = reattachOrphans(answer, ["stateTrendCard"], ["stateTrendChart"]);
+    expect(out.split("\n")[0]).toBe('root = Col([Title("stateTrendCard"), stateTrendChart])');
   });
 });

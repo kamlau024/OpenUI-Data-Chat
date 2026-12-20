@@ -36,3 +36,13 @@ it("keeps every card while the answer is still streaming, since its data may not
   const html = renderToStaticMarkup(<AnswerBody content={content} queries={[]} streaming />);
   expect(html).toContain("Still coming");
 });
+
+it("shows charts the model wrote under other names than the layout lists", () => {
+  const content = [
+    'root = Col([title, trendCard])',
+    'title = Title("Dashboard", "xl")',
+    'trendChart = Table(["Month", "Sales"], [["2017-01", "R$ 1,234"]])',
+  ].join("\n");
+  const html = renderToStaticMarkup(<AnswerBody content={content} queries={[]} streaming={false} />);
+  expect(html).toContain("R$ 1,234");
+});
