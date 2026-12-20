@@ -1,5 +1,5 @@
 import { createOpenAI } from "@ai-sdk/openai";
-import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, type ModelMessage, type UIMessage, type UIMessageStreamWriter } from "ai";
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, type ModelMessage, type UIMessage, type UIMessageChunk, type UIMessageStreamWriter } from "ai";
 import { after } from "next/server";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { trimHistory } from "@/lib/ai/history";
@@ -135,6 +135,10 @@ export async function POST(req: Request) {
   // The first answer streams as it's written. If it then fails the check (data never
   // written, or all zeros), the model is sent back once to query and rewrite; the
   // browser shows an answer's latest text, so the redo replaces the first answer.
+  const ERROR_TEXT = "Something went wrong answering that. Please try again.";
+  // Hides the model provider's error text and tool errors from the visitor (the SDK's redaction follows onError).
+  const onError = () => ERROR_TEXT;
+
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       try {
@@ -144,29 +148,59 @@ export async function POST(req: Request) {
         throw error;
       }
     },
-    onError: () => "Something went wrong answering that. Please try again.",
+    onError: () => ERROR_TEXT,
   });
 
   /** The first answer, then one redo if it fails the check and there are steps left. */
   async function answerWithCheck(writer: UIMessageStreamWriter) {
     const first = call(modelMessages, 0, []);
-    writer.merge(first.toUIMessageStream({ sendFinish: false }));
+    await copy(first.toUIMessageStream({ sendFinish: false, onError }), writer);
     const firstSteps = (await first.steps) as Step[];
-    let reason = await first.finishReason;
-    const check = checkAnswer(firstSteps.findLast((s) => s.text.trim())?.text ?? "");
-    let all = firstSteps;
-    let redo: string[] | undefined;
-    if (!check.ok && shouldRedo({ stepsUsed: firstSteps.length, maxSteps: max, check }) && !req.signal.aborted) {
-      redo = check.problems;
-      const { messages: answered } = await first.response;
-      const second = call([...modelMessages, ...answered, { role: "user", content: redoNote(check.problems) }], firstSteps.length, firstSteps);
-      writer.merge(prefixIds(second.toUIMessageStream({ sendStart: false }), "redo-"));
-      all = [...firstSteps, ...((await second.steps) as Step[])];
-      reason = await second.finishReason;
-    } else {
-      writer.write({ type: "finish", finishReason: reason });
+    const firstReason = await first.finishReason;
+    const firstText = firstSteps.findLast((s) => s.text.trim())?.text ?? "";
+    const check = checkAnswer(firstText);
+    // A broken answer has already shown its error; a cut-off one fails for want of room, not of data.
+    const redoable = firstReason !== "error" && firstReason !== "length" && !req.signal.aborted;
+    if (check.ok || !redoable || !shouldRedo({ stepsUsed: firstSteps.length, maxSteps: max, check })) {
+      writer.write({ type: "finish", finishReason: firstReason });
+      finish({ ...summarize(firstSteps), outcome: "completed", cutOff: firstReason === "length" });
+      return;
     }
-    finish({ ...summarize(all), outcome: "completed", cutOff: reason === "length", ...(redo ? { redo } : {}) });
+
+    const { messages: answered } = await first.response;
+    const second = call([...modelMessages, ...answered, { role: "user", content: redoNote(check.problems) }], firstSteps.length, firstSteps);
+    await copy(prefixIds(second.toUIMessageStream({ sendStart: false, sendFinish: false, onError }), "redo-"), writer);
+    const all = [...firstSteps, ...((await second.steps) as Step[])];
+    const reason = await second.finishReason;
+    const redoText = all.slice(firstSteps.length).findLast((s) => s.text.trim())?.text ?? "";
+    if (reason === "length" || (reason !== "error" && !redoText.trim())) {
+      // The redo ran out of room or wrote nothing: show the first answer again rather than half of one.
+      keepFirst(writer, firstText);
+      writer.write({ type: "finish", finishReason: firstReason });
+      finish({ ...summarize(all), answer: firstText, outcome: "completed", cutOff: false, redo: check.problems });
+      return;
+    }
+    writer.write({ type: "finish", finishReason: reason });
+    finish({ ...summarize(all), outcome: "completed", cutOff: false, redo: check.problems });
+  }
+
+  /** Copies a model call's stream into the reply, in order: the next write waits until it has all gone out. */
+  async function copy(from: ReadableStream<UIMessageChunk>, writer: UIMessageStreamWriter) {
+    for (const reader = from.getReader(); ; ) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      writer.write(value);
+    }
+  }
+
+  /** Writes the first answer as a new last step, which the browser shows in place of the cut-off redo. */
+  function keepFirst(writer: UIMessageStreamWriter, text: string) {
+    const id = "kept-first";
+    writer.write({ type: "start-step" });
+    writer.write({ type: "text-start", id });
+    writer.write({ type: "text-delta", id, delta: text });
+    writer.write({ type: "text-end", id });
+    writer.write({ type: "finish-step" });
   }
 
   if (trace) {

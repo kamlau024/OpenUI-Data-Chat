@@ -11,11 +11,13 @@ function chunksFor(steps: FakeStep[]): unknown[] {
 
 export function fakeResult(steps: FakeStep[], finishReason = "stop") {
   return {
-    toUIMessageStream: (o?: { sendStart?: boolean; sendFinish?: boolean }) =>
+    toUIMessageStream: (o?: { sendStart?: boolean; sendFinish?: boolean; onError?: (e: unknown) => string }) =>
       new ReadableStream({
         start(c) {
           if (o?.sendStart !== false) c.enqueue({ type: "start" });
           for (const chunk of chunksFor(steps)) c.enqueue(chunk);
+          // Like the SDK: a model error becomes an error chunk, with onError's text or a bare default.
+          if (finishReason === "error") c.enqueue({ type: "error", errorText: o?.onError?.(new Error("model 500")) ?? "An error occurred." });
           if (o?.sendFinish !== false) c.enqueue({ type: "finish" });
           c.close();
         },

@@ -143,6 +143,39 @@ describe("POST /api/chat answer check and redo", () => {
     expect(body.match(/"type":"finish"/g)).toHaveLength(1);
   });
 
+  it("tells the visitor plainly when the model fails, and doesn't redo a broken answer", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), textStep(ZERO_ANSWER)], "error"));
+    const { body } = await ask();
+    expect(body).toContain("Something went wrong answering that. Please try again.");
+    expect(body).not.toContain("An error occurred.");
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the model's error text in a redo too", async () => {
+    streamText.mockReturnValueOnce(fakeResult([queryStep(), textStep(ZERO_ANSWER)])).mockReturnValueOnce(fakeResult([queryStep()], "error"));
+    const { body } = await ask();
+    expect(body).toContain("Something went wrong answering that. Please try again.");
+    expect(body).not.toContain("An error occurred.");
+  });
+
+  it("doesn't redo an answer cut off at the length limit", async () => {
+    streamText.mockReturnValue(fakeResult([queryStep(), textStep(ZERO_ANSWER)], "length"));
+    await ask();
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the first answer back when the redo is cut off, so the visitor isn't left with half an answer", async () => {
+    streamText.mockReturnValueOnce(fakeResult([queryStep(), textStep(ZERO_ANSWER)])).mockReturnValueOnce(fakeResult([queryStep(), textStep("root = Col([c, t])\nc = Chart(")], "length"));
+    const { body } = await ask();
+    const texts = new Map<string, string>();
+    for (const line of body.split("\n").filter((l) => l.startsWith("data: {"))) {
+      const c = JSON.parse(line.slice(6));
+      if (c.type === "text-delta") texts.set(c.id, (texts.get(c.id) ?? "") + c.delta);
+    }
+    expect([...texts.values()].at(-1)).toBe(ZERO_ANSWER);
+    expect(body.match(/"type":"finish"/g)).toHaveLength(1);
+  });
+
   it("redoes at most once, even if the redo fails the check too", async () => {
     streamText.mockReturnValue(fakeResult([queryStep(), textStep(ZERO_ANSWER)]));
     await ask();
