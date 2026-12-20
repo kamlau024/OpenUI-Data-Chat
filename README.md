@@ -71,12 +71,14 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 1. The browser posts the chat to `/api/chat`.
 2. The route checks input size and the rate limit, then calls the model with the OpenUI system prompt, a description of the tables and how they join, and the `run_query` tool.
-3. The model can call `run_query({ sql, purpose })`, and has at most 6 steps per answer. The last step can't call the tool, so there is always one left to write the answer. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
+3. The model can call `run_query({ sql, purpose })`, and has at most 6 steps per answer. The last step can't call the tool, so there is always one left to write the answer. After a step with a failed query, the next step must query again. A result whose columns differ only by a number (`state_1`, `state_2`) is sent back as an error, so the model names each column after what it holds. Numbers in query results are trimmed of float noise (20002.17999999999 becomes 20002.18) before the model sees them. The results go back to the model and also stream to the browser.
 4. The model writes its answer in OpenUI Lang, and the browser renders it as it arrives.
+5. The server checks the finished answer. If it uses data it never wrote, or a data list whose numbers are all 0, and at least 2 steps are left, the model is sent back once to query and write the whole answer again. The rewrite streams into the same reply and replaces the first answer.
+6. Once an answer is finished, the browser puts back charts the model wrote under other names than the layout lists, and leaves out any card whose data never arrived.
 
 | Path | What's there |
 | --- | --- |
-| `app/api/chat/route.ts` | Chat endpoint: validation, rate limit, `streamText` |
+| `app/api/chat/route.ts` | Chat endpoint: validation, rate limit, `streamText`, and the answer check and redo |
 | `app/api/suggest/route.ts` | Three follow-up questions per answer (`generateText` with a schema) |
 | `lib/data/` | `DataSource` interface and the DuckDB implementation |
 | `lib/data/dataset.ts` | Everything specific to the dataset: tables, join rules, starter questions |
@@ -84,6 +86,8 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | `lib/observability/` | What is recorded in Langfuse, masking and the automatic checks |
 | `lib/evals/judge.ts` | The AI judge: its prompt, model and rules |
 | `lib/ai/` | System prompt, `run_query` tool, history trimming and validation |
+| `lib/ai/steps.ts`, `lib/ai/answer-check.ts`, `lib/ai/redo.ts` | Step rules (retry after a failed query, last step writes), the check on a finished answer, and the one redo |
+| `lib/client/missing-data.ts` | Repairs a finished answer in the browser: reattaches misnamed charts and drops cards with missing data |
 | `components/chat/`, `components/inspect/` | The app shell, the conversation, the resizable side panels and the inspect panel's running answer log |
 | `lib/client/panels.ts`, `lib/client/answer-in-view.ts` | Panel width limits and saved layout, and which answer the chat is showing |
 | `components/kokonutui/` | Kokonut UI components, copied in by the shadcn CLI |

@@ -2,6 +2,17 @@
 
 Every deployed version of [OpenUI Data Chat](https://openui-data-chat.vercel.app), newest first. A version is `v1.0.0` plus the number of the newest pull request it brings in, so pull request #N ships as `v1.0.0.N`. Each new release gets its own section at the top of this file.
 
+## v1.0.0.8 (2026-12-19)
+
+This release brought in one pull request ([#8](https://github.com/kamlau024/OpenUI-Data-Chat/pull/8)). It came from testing big dashboard requests, such as sales against review scores by category and state over time.
+
+- **Failed queries are retried.** When some of the queries for a dashboard failed, the model used to write the answer straight away without that data, leaving steps unused. Now, after a step with a failed query, the next step must query again. The last step still writes the answer.
+- **No more empty cards.** A card whose data the model never wrote used to show only its title. Once an answer is finished, such cards are left out.
+- **Charts the model misnamed now show.** When the model listed one name in the layout (`stateTrendCard`) but wrote the chart under another (`stateTrendChart`), the chart never appeared. Finished answers now put such charts back where they belong.
+- **Trend lines carry the right names.** A query that numbered its columns (`state_1_sales` … `state_5_sales`) let the model guess which state each one was, and it guessed wrong. Results with numbered columns are now sent back to the model, which reruns the query with each column named after what it holds. Numbers that mean a time (`q1_sales`) or a year (`sales_2017`) are still fine.
+- **Placeholder zeros get fixed.** A dashboard could show R$ 0 for every month when the model filled a table with zeros instead of querying it. The server now checks each finished answer. If it uses data it never wrote, or a list of numbers that are all 0, and there are steps left, the model goes back once to query and rewrite. The rewrite replaces the first answer on screen. An answer that broke or was cut off is never redone, and if the redo is cut off, the first answer is shown again. Langfuse records why each answer was redone.
+- **Release notes have their own file.** They moved from the README to this change log.
+
 ## v1.0.0.7 (2026-12-19)
 
 This release brought in one pull request ([#7](https://github.com/kamlau024/OpenUI-Data-Chat/pull/7)).
