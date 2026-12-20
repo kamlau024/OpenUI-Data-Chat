@@ -25,6 +25,7 @@ import {
 } from "recharts";
 import { darkTheme, lightTheme } from "@/components/chat/theme";
 import { type ChartFormat, chartValueText, formatFull, formatShort, shareOf, showsShare } from "@/lib/charts/format";
+import { barLayout, pieLayout, truncateLabel, valueAxis } from "./layout";
 import { averageOf, type ChartRow } from "./prepare";
 
 export type ChartType = "bar" | "line" | "area" | "pie" | "donut" | "scatter";
@@ -135,13 +136,16 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
   const palette = paletteFor(mode === "dark" ? "dark" : "light");
   const { animate, onAnimationEnd } = useFirstDrawAnimation();
   const gradientId = `chart-${useId().replace(/:/g, "")}`;
+  // The card's measured width: one of three charts side by side gets about 200px.
+  const [measured, setMeasured] = useState<number | undefined>(undefined);
+  const onResize = useCallback((w: number) => setMeasured((prev) => (prev === w ? prev : w)), []);
+  const width = size?.width ?? measured;
   if (!rows.length || !category || !series.length) return null;
 
   const plotHeight = size?.height ?? (typeof height === "number" && height > 0 ? height : DEFAULT_HEIGHT);
   const axisTick = { fill: palette.muted, fontSize: 12 };
   const short = (v: unknown) => chartValueText(num(v), { type, format }, "short");
-  // Wide enough that "R$ 1.26M" stays on one line; Recharts wraps tick text that doesn't fit.
-  const valueAxisWidth = format === "currency" ? 80 : 56;
+  const axis = valueAxis(width, format);
   const colour = (i: number) => palette.series[i % palette.series.length];
   const singleTotal = series.length === 1 ? rows.reduce((sum, r) => sum + num(r[series[0]]), 0) : 0;
   const tooltip = (total: number | null) => (
@@ -157,7 +161,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
     size ? (
       <chart.type {...chart.props} height={size.height} width={size.width} />
     ) : (
-      <ResponsiveContainer height={plotHeight} width="100%">
+      <ResponsiveContainer height={plotHeight} onResize={onResize} width="100%">
         {chart}
       </ResponsiveContainer>
     );
@@ -166,6 +170,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
     const key = series[0];
     const total = singleTotal;
     // A label must be an SVG <text>; slivers under 4% get none so labels don't pile up.
+    const { labels } = pieLayout(width);
     const sliceLabel = ({ x, y, textAnchor, value, percent }: { x?: number; y?: number; textAnchor?: string; value?: unknown; percent?: number }) => {
       if (x === undefined || y === undefined || (percent ?? 0) < 0.04) return null;
       const text = format === "percent" ? formatShort(percent ?? 0, "percent") : short(value);
@@ -184,10 +189,10 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
           innerRadius={type === "donut" ? "55%" : 0}
           isAnimationActive={animate}
           onAnimationEnd={onAnimationEnd}
-          label={sliceLabel}
+          label={labels ? sliceLabel : false}
           labelLine={false}
           nameKey={category}
-          outerRadius="80%"
+          outerRadius={labels ? "80%" : "90%"}
           paddingAngle={type === "donut" ? 2 : 0}
           stroke={palette.card}
         >
@@ -206,7 +211,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
       <ScatterChart margin={{ top: 12, right: 16, bottom: 8, left: 8 }}>
         <CartesianGrid stroke={palette.grid} strokeDasharray="3 4" />
         <XAxis axisLine={false} dataKey={category} name={category} tick={axisTick} tickLine={false} type="number" />
-        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} type="number" width={valueAxisWidth} />
+        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} type="number" hide={axis.hide} width={axis.width} />
         {tooltip(null)}
         {legend}
         {series.map((key, i) => (
@@ -234,7 +239,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
         ) : null}
         <CartesianGrid stroke={palette.grid} strokeDasharray="3 4" vertical={false} />
         <XAxis axisLine={false} dataKey={category} minTickGap={16} tick={axisTick} tickLine={false} />
-        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} width={valueAxisWidth} />
+        <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} hide={axis.hide} width={axis.width} />
         {tooltip(null)}
         {legend}
         {series.map((key, i) =>
@@ -278,6 +283,8 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
   const leader = single ? values.indexOf(Math.max(...values)) : -1;
   const average = single ? averageOf(rows, series[0]) : null;
   const longest = Math.max(...names.map((n) => n.length), 4);
+  const bars = barLayout({ width, longestName: longest, valueLabels: single });
+  const label = (v: unknown) => (bars.maxLabelChars === null ? String(v) : truncateLabel(String(v), bars.maxLabelChars));
   const corner = 6;
   const radius: [number, number, number, number] = horizontal ? [0, corner, corner, 0] : [corner, corner, 0, 0];
   const barHeight = horizontal && !size ? Math.max(plotHeight, rows.length * 34 + 40) : plotHeight;
@@ -294,7 +301,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
     <BarChart
       data={rows}
       layout={horizontal ? "vertical" : "horizontal"}
-      margin={{ top: average !== null ? 22 : 12, right: single && horizontal ? 72 : 16, bottom: 8, left: 8 }}
+      margin={{ top: average !== null ? 22 : 12, right: horizontal ? bars.rightMargin : 16, bottom: 8, left: 8 }}
     >
       {gradient}
       <CartesianGrid horizontal={!horizontal} stroke={palette.grid} strokeDasharray="3 4" vertical={horizontal} />
@@ -306,15 +313,16 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
             dataKey={category}
             interval={0}
             tick={{ ...axisTick, fill: palette.ink }}
+            tickFormatter={label}
             tickLine={false}
             type="category"
-            width={Math.min(130, longest * 7 + 16)} // long names wrap; a wider column squeezes the bars on phones
+            width={bars.labelWidth} // long names wrap, and are cut short in narrow cards so the bars keep room
           />
         </>
       ) : (
         <>
           <XAxis axisLine={false} dataKey={category} interval={0} tick={axisTick} tickLine={false} />
-          <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} width={valueAxisWidth} />
+          <YAxis axisLine={false} tick={axisTick} tickFormatter={short} tickLine={false} hide={axis.hide} width={axis.width} />
         </>
       )}
       {tooltip(single && singleTotal > 0 ? singleTotal : null)}
@@ -342,7 +350,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
           {single
             ? rows.map((r, j) => <Cell fill={j === leader ? `url(#${gradientId})` : colour(0)} fillOpacity={j === leader ? 1 : 0.55} key={String(r[category])} />)
             : null}
-          {single && horizontal ? <LabelList dataKey={key} formatter={short} position="right" style={{ fill: palette.muted, fontSize: 12 }} /> : null}
+          {single && horizontal && bars.valueLabels ? <LabelList dataKey={key} formatter={short} position="right" style={{ fill: palette.muted, fontSize: 12 }} /> : null}
         </Bar>
       ))}
     </BarChart>
@@ -351,7 +359,7 @@ export function RechartsChart({ type, rows, category, series, format, stacked, h
   return size ? (
     <BarChart {...chart.props} height={size.height} width={size.width} />
   ) : (
-    <ResponsiveContainer height={barHeight} width="100%">
+    <ResponsiveContainer height={barHeight} onResize={onResize} width="100%">
       {chart}
     </ResponsiveContainer>
   );
